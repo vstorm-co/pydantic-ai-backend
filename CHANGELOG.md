@@ -15,6 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dedicated Chromium and Linux desktop runtime recipes. Browser startup requires an operator-configured egress proxy; workspace files and live GUI memory have separate retention contracts.
 
 
+### Changed
+
+- Reduce ordinary Desktop screenshot capture from seven backend calls to one.
+  A controlled local A/B on the same 1280×800 desktop measured a median of
+  284.52 → 123.88 ms across 50 calls per implementation: 56.46% lower,
+  2.30× faster. Tail latency was not consistently better; these measurements
+  cover capture only, with no CPU/RAM saving or model-latency claim.
+- Exclude only Chromium's reinstallable top-level component download cache
+  from encrypted Browser profiles. One measured archive shrank from
+  57,896,993 to 29,552,673 bytes (48.96%) while retaining cookies,
+  localStorage and IndexedDB across restore. The 64 MiB bound is unchanged;
+  this is not a resume-time or production-capacity guarantee. See the
+  [benchmark methods and raw results](benchmarks/managed_environments/README.md#follow-up-application-acceptance-and-current-desktop-ab).
+
 ## [0.2.42] - 2026-11-27
 
 ### Changed
