@@ -342,3 +342,43 @@ file survived actual container replacement. Application verification receipts
 identify their own source snapshots and distinguish fixtures from actual UI work.
 The full ten-case persistence run remains candidate14 evidence; the later runs
 are targeted acceptance of their respective changes. No version was published.
+
+
+## Follow-up application acceptance and current Desktop A/B
+
+The final candidate16 wheel was retested in the local AgenticOS application.
+See `results/candidate16-agenticos-persistence-round2.json` for both browser
+cycles and exact Desktop file/settings hashes before and after sleep.
+A disposable login fixture exercised persistent and session HttpOnly cookies,
+localStorage, committed IndexedDB and a saved theme through actual UI clicks.
+The browser container was confirmed stopped before the application explicitly
+reopened it. Both login and subsequent logout survived separate stop/reopen
+cycles; the second restore did not resurrect the removed login. Two Desktop
+files and both XFCE settings XML files retained identical bytes, including the
+GUI-set double-click interval of 450 ms. The fixture uses a narrow, exact-origin test transport to its real
+HTTP server because the deployment correctly blocks private-address egress; no
+proxy ACL or certificate setting was changed. This loopback HTTP case does not
+replace the earlier HTTPS/Secure-cookie acceptance. This round used explicit
+native sleep, not the disabled AgenticOS scheduler; the earlier short-idle SDK
+acceptance remains separate evidence. Testing also found and fixed a missing
+explicit reopen action after a terminal live stream with a cached ready
+admission. The application fix has 82 focused tests, independent review of
+scope changes during asynchronous recovery, and a real Desktop reopen test
+without a separate availability refresh.
+
+A fresh controlled capture comparison used the same current Desktop container,
+final16 server, 1280×800 screen, pooled HTTP and identical Python 3.12 dependencies.
+The clients alternated old03/new16/old03/new16 with 25 measured calls after one
+warmup per interval. The combined descriptive median was 284.52→123.88 ms
+(56.46% lower, 2.30× faster), and ordinary capture used 7→1 RPC. Individual
+speedups were 2.60× and 1.85×. Tail latency was not consistently better: the
+second new interval's p95 was 641.34 ms versus 436.01 ms for the second old
+interval. The laptop was not isolated from other work. See
+`results/candidate16-desktop-controlled-ab-round2.json` for all 100 samples.
+
+The separate actual AgenticOS workspace/transport measurement on Python 3.15
+returned a 258.09 ms median and 473.36 ms p95 over 25 calls. Its three resource
+observations are descriptive, not a CPU/RAM improvement comparison. See
+`results/candidate16-agenticos-desktop-capture-round2.json`. Neither result
+measures model latency, whole-conversation speed, production capacity or a
+before/after reduction in resume time. No version was published.

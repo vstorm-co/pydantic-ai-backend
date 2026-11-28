@@ -1,0 +1,86 @@
+{
+  "status": "passed",
+  "scope": "Final16 native PNG Desktop capture through actual app sealedresource live resolver; existing own desktop, no input/start/suspend/navigation/model calls",
+  "wheel_sha256": "72b576174fa79060f7853da9d9b0ba1a5cfe2f7e194a0eb3627a0408263624c6",
+  "capture_module_sha256": "9356555d7f4dc94fdab001a0272a781a229003b709b9882d109f7ae68282777d",
+  "warmup": 1,
+  "n": 25,
+  "latency_ms": {
+    "median": 258.0919580068439,
+    "p95": 473.3636249904519,
+    "min": 111.28295899834484,
+    "max": 732.1827909909189
+  },
+  "samples_ms": [
+    247.5510420044884,
+    342.01366698835045,
+    295.3439580160193,
+    221.49954200722277,
+    260.75983402552083,
+    329.8967499868013,
+    484.2804999789223,
+    210.5822919984348,
+    288.0213329917751,
+    732.1827909909189,
+    333.67812499636784,
+    266.80054201278836,
+    329.1203749831766,
+    253.39212495600805,
+    429.6961250365712,
+    258.0919580068439,
+    229.99824996804819,
+    244.13249996723607,
+    177.36212495947257,
+    111.28295899834484,
+    146.34020801167935,
+    135.4473339742981,
+    279.1536669828929,
+    202.57166703231633,
+    169.32425001868978
+  ],
+  "image_bytes": {
+    "min": 50848,
+    "max": 50848
+  },
+  "screen_size": {
+    "width": 1280,
+    "height": 800
+  },
+  "resource_samples": [
+    {
+      "working_set_bytes": 139517952,
+      "memory_usage_bytes": 140886016,
+      "memory_limit_bytes": 1073741824,
+      "cpu_one_core_percent": 11.554975369458127,
+      "pids": 72
+    },
+    {
+      "working_set_bytes": 140021760,
+      "memory_usage_bytes": 141570048,
+      "memory_limit_bytes": 1073741824,
+      "cpu_one_core_percent": 10.572283150548355,
+      "pids": 72
+    },
+    {
+      "working_set_bytes": 151756800,
+      "memory_usage_bytes": 153305088,
+      "memory_limit_bytes": 1073741824,
+      "cpu_one_core_percent": 11.097590361445784,
+      "pids": 75
+    }
+  ],
+  "limits": {
+    "cpus": 1.0,
+    "memory_bytes": 1073741824,
+    "pids": 512
+  },
+  "same_container_before_after": true,
+  "model_calls": 0,
+  "new_containers": 0,
+  "limitations": [
+    "Actual current terminal desktop and app-owned HTTP transport, not old controlled synthetic1024x768 fixture",
+    "Resource samples outside latency loop, only3 observations, not isolated CPU/RAM profiling",
+    "Captures may touch sandbox idle budget as workspace commands; no inputs or lifecycle operations",
+    "No screenshots or credentials saved"
+  ]
+}
