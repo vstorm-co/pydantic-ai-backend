@@ -1,0 +1,112 @@
+{
+  "status": "passed",
+  "wheel_sha256": "809168217268202ea8dfe60534d1314eda38adc70ce98c102fdfe7d0d8ce94b2",
+  "python": "3.15.0",
+  "installed_isolated_wheel": true,
+  "existing_owned_container_only": true,
+  "cases": [
+    {
+      "case": "channel",
+      "samples": 10,
+      "unraisable_errors": 0
+    },
+    {
+      "case": "abandoned_open",
+      "samples": 10,
+      "unraisable_errors": 0
+    },
+    {
+      "case": "profile_transfer",
+      "samples": 10,
+      "unraisable_errors": 0
+    },
+    {
+      "case": "blocked_reader_closed",
+      "elapsed_seconds": 0.00023624999448657036,
+      "outcome": "BrowserChannelError",
+      "unraisable_errors": 0
+    }
+  ],
+  "remaining_nonmain_threads": [],
+  "process_exited_normally": true,
+  "tool_wall_seconds_approximate": 1.8,
+  "receipt_provenance": "Transcribed from actual successful tool stdout; a second run after sandboxd stopped failed because the preserved Desktop had been stopped by service lifecycle. No second-run success claimed.",
+  "service_upgrade_checkpoint": {
+    "browser_encrypted_profile_saved": true,
+    "service14_sigterm_exit_seconds": 0.3272634170134552,
+    "forced": false
+  },
+  "limits": [
+    "No full10case persistence suite rerun for cleanup-only change; candidate14 evidence retained",
+    "No new containers or model calls by cleanup verification",
+    "Checkpoint before overlay used14;15 native inspect confirms profile_restored and both actual environments delivered live frames",
+    "Profile-size inspection is logical file bytes, not archive-size equivalence or remaining capacity guarantee"
+  ],
+  "source_commit": "50c58d52837df75edf88f8cc3557c5a124bb0517",
+  "scope": "Candidate14 full persistence acceptance retained unchanged; candidate15 cleanup-only targeted native verification and actual preview resume",
+  "preview_resume": {
+    "status": "passed",
+    "results": [
+      {
+        "kind": "desktop",
+        "explicit_new_admission": true,
+        "live_frame_characters": 22195
+      },
+      {
+        "kind": "browser",
+        "explicit_new_admission": true,
+        "live_frame_characters": 6795
+      }
+    ],
+    "model_calls": 0,
+    "purged": false,
+    "browser_native_state": {
+      "ready": true,
+      "persistent": true,
+      "profile_restored": true,
+      "profile_saved_at_present": true
+    },
+    "gui_created_file_preserved": true
+  },
+  "preview_log_new_since15_start": {
+    "finalizer_warnings": 0,
+    "tracebacks": 0
+  },
+  "profile_capacity_observation": {
+    "total_logical_file_bytes": 53584085,
+    "files_counted": 370,
+    "truncated": false,
+    "top_level_standard_component_bytes": {
+      "other_root_components": 13646122,
+      "hyphen-data": 1769902,
+      "extensions_crx_cache": 13,
+      "component_crx_cache": 24218049,
+      "Subresource Filter": 437022,
+      "SafetyTips": 180303,
+      "SSLErrorAssistant": 4657,
+      "OptimizationHints": 569808,
+      "FileTypePolicies": 9599,
+      "Default": 2943705,
+      "CertificateRevocation": 9804905
+    },
+    "default_standard_component_bytes": {
+      "other_default_components": 1025296,
+      "GPUCache": 557424,
+      "Code Cache": 626,
+      "Cache": 109300,
+      "shared_proto_db": 31768,
+      "WebStorage": 40960,
+      "Site Characteristics Database": 983,
+      "Sessions": 60228,
+      "Session Storage": 794,
+      "Segmentation Platform": 0,
+      "Local Storage": 1478,
+      "DawnWebGPUCache": 557424,
+      "DawnGraphiteCache": 557424
+    },
+    "private_filenames_or_contents_included": false,
+    "encrypted_checkpoint_bytes": 57804833,
+    "archive_limit_bytes": 67108864,
+    "limitation": "Normal Chromium components dominate this small profile; 64MiB archive cap is a practical capacity limit, not measured remaining site-data capacity."
+  }
+}

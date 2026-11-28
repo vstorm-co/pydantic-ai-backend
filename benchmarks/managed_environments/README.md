@@ -311,3 +311,34 @@ this functional run makes no new latency or production-capacity claim.
 
 The local preview was then upgraded to this wheel without publishing it. Existing
 private profile ciphertext, Vault data and subscription accounts were retained.
+
+## Python 3.15 cleanup and profile capacity — candidates15/16
+
+Candidate15 corrected Docker response ownership: the retained HTTP response must
+close before its SocketIO wrapper. Independent installed-wheel verification on
+Python 3.15 exercised 30 real Docker exec cleanups without unraisable finalizer
+errors, plus a blocked reader that exited without a remaining thread. See
+`results/candidate15-cleanup-acceptance.json`.
+
+Candidate16 excludes only Chromium's top-level `component_crx_cache`, a
+reinstallable updater cache. The actual preview profile's encrypted archive fell
+from 57,896,993 to 29,552,673 bytes. Persistent and session cookies, localStorage
+and committed IndexedDB retained the same semantic hash across two restores.
+Security components and a nested user directory with the same name remain
+included. The 64 MiB archive bound is unchanged; this one-profile measurement is
+not a capacity guarantee. See `results/candidate16-profile-capacity-acceptance.json`.
+
+The preview's private 256-task Browser override caused real PID rejections during
+the retained-tab tests. Restoring the SDK's existing default of 512, without
+changing its one CPU or 1 GiB memory limit, allowed the actual AgenticOS API
+WebSocket to deliver frames and accept five viewport resizes without a new PID
+rejection. A fresh direct-client success alone did not establish that UI result.
+
+The built-in browser also verified the production frontend: a recorded visit
+opens the current live Browser after a full chat reload, takeover/navigation and
+handoff work, and Desktop remains viewable. Earlier real Codex subscription runs
+opened two browser tabs and wrote a desktop file through the GUI terminal; that
+file survived actual container replacement. Application verification receipts
+identify their own source snapshots and distinguish fixtures from actual UI work.
+The full ten-case persistence run remains candidate14 evidence; the later runs
+are targeted acceptance of their respective changes. No version was published.

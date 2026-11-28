@@ -1,0 +1,566 @@
+{
+  "created_at_utc": "2026-11-28T14:02:53.354587+00:00",
+  "application": "AgenticOS local integration worktree; source not committed or pushed",
+  "app_head": "be8d094de00264d53323834db7996a8050fa194d",
+  "app_branch": "codex/expanded-review-compat",
+  "sdk": {
+    "artifact": "pydantic_ai_backend-0.2.42-py3-none-any.whl",
+    "candidate": 14,
+    "sha256": "6d3831ce9e7f283870c18261d9480ae56f1f171a7226bd9e1cf6e8c5b5940eff",
+    "installation": "installed wheel in isolated app venv, no SDK source PYTHONPATH",
+    "version": "0.2.42",
+    "published_dependency_in_app_lock": "0.2.40",
+    "release_published": false
+  },
+  "checks": [
+    {
+      "name": "expanded focused backend integration",
+      "passed": 1197,
+      "files": [
+        "backend/tests/test_browser_profile.py",
+        "backend/tests/test_browser_profile_repository.py",
+        "backend/tests/test_conversation_environment_managed_browser.py",
+        "backend/tests/test_conversation_environment_policy.py",
+        "backend/tests/test_conversation_environment_browser.py",
+        "backend/tests/test_conversation_environment_browser_edges.py",
+        "backend/tests/test_conversation_environment_jobs.py",
+        "backend/tests/test_computer_use.py",
+        "backend/tests/test_sandbox_runtime_catalog.py",
+        "backend/tests/test_coverage_gate.py",
+        "backend/tests/test_browser_sign_in_service.py",
+        "backend/tests/test_vault_rotate.py",
+        "backend/tests/test_security_marker.py",
+        "backend/tests/test_conversation_environment_lifecycle.py",
+        "backend/tests/test_conversation_environment_lifecycle_edges.py",
+        "backend/tests/test_conversation_environment_lifecycle_remaining.py",
+        "backend/tests/test_conversation_environment_runtime.py",
+        "backend/tests/test_conversation_environment_runtime_edges.py",
+        "backend/tests/test_conversation_environment_agent_coordinator.py",
+        "backend/tests/test_agent_templates.py",
+        "backend/tests/test_browser_use.py",
+        "backend/tests/test_retained_browser_tools.py",
+        "backend/tests/test_sandbox_connections.py",
+        "backend/tests/test_secrets.py"
+      ],
+      "log": "/private/tmp/agenticos-wheel14-final-focused.log"
+    },
+    {
+      "name": "trusted deployment Vault creation, rotation, immutability and listing controls",
+      "passed": 76,
+      "files": [
+        "backend/tests/test_secrets.py"
+      ],
+      "log": "/private/tmp/agenticos-managed-vault-trusted-paths.log"
+    },
+    {
+      "name": "stream authority/loss/transport classification and routes",
+      "passed": 61,
+      "files": [
+        "backend/tests/test_conversation_environment_stream.py",
+        "backend/tests/test_conversation_environment_stream_edges.py",
+        "backend/tests/api/test_conversation_environment_routes.py"
+      ],
+      "log": "/private/tmp/agenticos-stream-failure-mapping-final2.log"
+    },
+    {
+      "name": "frontend remote host/readiness/policy/credentials/retained links",
+      "passed": 353,
+      "log": "/private/tmp/agenticos-remote-host-final-ui2.log"
+    },
+    {
+      "name": "Desktop frame semantics and browser window",
+      "passed": 53,
+      "log": "/private/tmp/agenticos-desktop-frame-labels.log"
+    },
+    {
+      "name": "readiness whitespace and ephemeral-scope edge cases",
+      "passed": 9,
+      "log": "/private/tmp/agenticos-readiness-final-edges.log"
+    },
+    {
+      "name": "final idle-control/expiry UI regressions",
+      "passed": 80,
+      "log": "/private/tmp/agenticos-idle-control-status-final.log"
+    },
+    {
+      "name": "capability copy and lifecycle regression batch",
+      "passed": 155,
+      "log": "/private/tmp/agenticos-final-copy-contracts.log"
+    },
+    {
+      "name": "backend type checking",
+      "status": "passed",
+      "logs": [
+        "/private/tmp/agenticos-wheel14-final-ty.log",
+        "/private/tmp/agenticos-final-stream-ty2.log"
+      ]
+    },
+    {
+      "name": "owned frontend ESLint and Prettier",
+      "status": "passed",
+      "log": "/private/tmp/agenticos-final-owned-eslint.log"
+    },
+    {
+      "name": "published docs translations",
+      "status": "145 pages and 4 repository files current"
+    },
+    {
+      "name": "diff whitespace",
+      "status": "passed"
+    },
+    {
+      "name": "final generated schema/frontend English copy parity",
+      "passed": 3,
+      "log": "/private/tmp/agenticos-final-schema-copy-parity.log"
+    }
+  ],
+  "counts_note": "Batches overlap; do not sum their pass counts. Additional Vault parameter cases and final stream/UI checks follow the 1197-test batch.",
+  "database": {
+    "migration": "backend/alembic/versions/0387_private_browser_profiles.py",
+    "real_postgres_tests": 17,
+    "migration_roundtrip": "upgrade/downgrade/upgrade passed",
+    "scoped_model_drift": [],
+    "log": "/private/tmp/agenticos-profile-final-postgres.log",
+    "later_changes": "No ORM or migration changes after this PostgreSQL verification; later policy flags are API DTO fields."
+  },
+  "native_app_proof": {
+    "artifact": "candidate10-agenticos-profile-integration.json",
+    "checks": 7,
+    "provider_mocked": false,
+    "vault_mocked": false,
+    "profile_repository_mocked": false,
+    "limits": [
+      "Synthetic authority fixture",
+      "In-memory environment journal/driver fixture",
+      "Synthetic HTTPS response fulfilled by CDP Fetch"
+    ],
+    "note": "Parent separately performed actual Codex subscription Browser/Desktop UI flows on candidate14; final UI evidence is maintained by parent."
+  },
+  "full_suite_run_locally": false,
+  "final_ui_rebuild": "Parent owns final production snapshot incremental rebuild and final visual check; pending when this receipt was prepared.",
+  "credential_review": {
+    "raw_values_exported": false,
+    "untracked_files_are_source_tests_or_migrations": true,
+    "env_or_key_artifact_paths_in_diff": [],
+    "legacy_limit": "Previously renamed deployment credential entries have no immutable provenance and are not retroactively classified.",
+    "credential_pattern_scan": "No private-key, OpenAI-key, GitHub-token or AWS-access-key patterns in untracked source files"
+  },
+  "reproduction": [
+    "Use the repository-pinned backend Python (3.15), sync its normal dependencies first.",
+    "Build the SDK checkout using uv build --wheel; set BACKEND_WHEEL to the exact absolute wheel path and verify its SHA256.",
+    "From AgenticOS backend: uv pip install --python .venv/bin/python --reinstall --no-deps \"$BACKEND_WHEEL\".",
+    "Use .venv/bin/python directly, or UV_NO_SYNC=1 uv run, for API/worker/tests/migrations. A normal uv sync/run may replace the local overlay with locked 0.2.40.",
+    "Before overlaying the wheel, install the separate sandboxd environment from the SDK checkout lockfile: UV_PROJECT_ENVIRONMENT=/tmp/agenticos-local-sandboxd uv sync --project \"$SDK_CHECKOUT\" --locked --no-dev --extra server --extra docker. Then uv pip install --python /tmp/agenticos-local-sandboxd/bin/python --reinstall --no-deps \"$BACKEND_WHEEL\"; verify cryptography and docker imports. This never resolves application dependencies.",
+    "Start sandboxd through that environment's Python -m pydantic_ai_backends.remote.server, retaining the operator's private environment; enable interactive/profile/HOME flags and durable workspace root where required.",
+    "From backend run .venv/bin/python -m alembic upgrade head against an authorized local test database before starting the API and worker.",
+    "Register the local or remote sandboxd service URL and its explicit Vault credential. Managed Browser uses the selected service Sandbox connection or organization default; never paste a session CDP URL.",
+    "For local runtime testing use the operator-rendered runtime allowlist and proxy enforcement; only one authoritative persistent sandboxd process may own each workspace root.",
+    "Run the scoped pytest files listed above and the directly affected frontend tests; do not run the full suites on the laptop.",
+    "Do not publish the SDK or push this app integration until the release/dependency hold is explicitly lifted."
+  ],
+  "source_snapshot": {
+    "tracked_diff_sha256": "1ba52947c7299528fede2833e0d3da54fc5c1d99fc8605d98d1be957f21108ae",
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "06db321d533137dec81dcca1d40699e048148d107f7753742624eb02a412f6da"
+      },
+      {
+        "path": "backend/.env.example",
+        "sha256": "4516b8a050d51efad48097fd74fd2b734820a265c9b37b48a1a818092d0257ad"
+      },
+      {
+        "path": "backend/alembic/versions/0387_private_browser_profiles.py",
+        "sha256": "70ffa02e15acbe07d7e5c1f603fab612735573f3e40b783a827e23741138fc1b"
+      },
+      {
+        "path": "backend/app/agents/capabilities/browser_use/__init__.py",
+        "sha256": "5c1a4c70b300e9d0e901ad05c539224084af44354ff55e3da509e461b7d8d4a9"
+      },
+      {
+        "path": "backend/app/agents/capabilities/browser_use/_page.py",
+        "sha256": "2f4c58824a004608ac52a5fcf13fccfe8c71e304737c599bec25004e6e983119"
+      },
+      {
+        "path": "backend/app/agents/capabilities/browser_use/_route.py",
+        "sha256": "63a636fbb0f43066964098d00a6e992ca630ae702182b67cf3d1bf62fcec1728"
+      },
+      {
+        "path": "backend/app/agents/capabilities/browser_use/_toolset.py",
+        "sha256": "e07bb2b2513ffa1c5f43b6229b3c54f3651334375c3162683ccb6c509eac439d"
+      },
+      {
+        "path": "backend/app/agents/capabilities/computer_use/_actions.py",
+        "sha256": "86755b0fa7ac6db2eba12acac20da2cdbf7a06117a07567a983b8aaa7696943f"
+      },
+      {
+        "path": "backend/app/agents/capabilities/computer_use/_backends.py",
+        "sha256": "068e80140010be2fe60ac3744a030f4ded96e8a42a02997684e2b19e05ddf3d9"
+      },
+      {
+        "path": "backend/app/agents/capabilities/computer_use/_desktop_apps.py",
+        "sha256": "2b55bd1725c3b9c02cd898c888f0825cd78aa89370f47771a2e9f338bfd69049"
+      },
+      {
+        "path": "backend/app/agents/capabilities/computer_use/_desktop_session.py",
+        "sha256": null
+      },
+      {
+        "path": "backend/app/commands/sandbox_runtimes.py",
+        "sha256": "5094c2819fd9b418615b403f0be6d61edecd575c8fec43fd2fa2c8b57af15939"
+      },
+      {
+        "path": "backend/app/commands/vault_rotate.py",
+        "sha256": "1af80188591ef6acc432742e85aeca9f7d5b9c3799b54ca5d3ec0bfa3c0aa25a"
+      },
+      {
+        "path": "backend/app/core/catalog/sandbox_runtimes.json",
+        "sha256": "de3ac446782683b3897fae36372ca2ef77499c44e33b1bcc8d3c1f13088e606f"
+      },
+      {
+        "path": "backend/app/core/config.py",
+        "sha256": "ccecb98bf21aa9eaa165e740a59c5fefc878414cdcbbb5e9b278981941be645d"
+      },
+      {
+        "path": "backend/app/core/secret_purposes.py",
+        "sha256": "c598bccbe92d58196bf1adb090a31f8037250702853ad8a77bfdabd48ccde110"
+      },
+      {
+        "path": "backend/app/db/models/__init__.py",
+        "sha256": "4362f36f1148725a48ff0c49bd9fa5f1d85f6a770a2023020bd4acc1c709efdf"
+      },
+      {
+        "path": "backend/app/db/models/browser_profile.py",
+        "sha256": "b4986047637e83b178e543e828abb93378cce00d8d35d0233903136e14768139"
+      },
+      {
+        "path": "backend/app/repositories/browser_profile.py",
+        "sha256": "5ed2eea9ea3a4f94305880b5c922befa32574999a9764ea241555f85f97fdda5"
+      },
+      {
+        "path": "backend/app/repositories/conversation_environment.py",
+        "sha256": "c4c67720cb55585ffc9ac86d82709e5ee15de5115f7033c4bc9899d1044ccedf"
+      },
+      {
+        "path": "backend/app/schemas/sandbox_connection.py",
+        "sha256": "5a78ea124b92694cb2e4a55d863a6de9b465935152331490119a1c24bd19f743"
+      },
+      {
+        "path": "backend/app/services/agent_templates.py",
+        "sha256": "137a91ea441dd05739cd0ba2594db74e45b815c1a8846bc831742a226273e7b1"
+      },
+      {
+        "path": "backend/app/services/browser_profile.py",
+        "sha256": "8d825c31d0bc73cfcaa35a1d50c12b7d3abf03694df232e194cdbc90f8acf5e2"
+      },
+      {
+        "path": "backend/app/services/browser_sign_in.py",
+        "sha256": "bc800f6b6bb173022d5afe5f0bd49160d678106c759301cb8cf2709ec847ae51"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_agent.py",
+        "sha256": "d7a23a5a77cc1258802ab54dfec14a0badfca5ee761900c0c651dc0d8bdc8be5"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_browser.py",
+        "sha256": "450a24af6a0b7185d2e270131de20ed4091dc39237470df9a6689be06dd41378"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_managed_browser.py",
+        "sha256": "c6041f63a19dcc4c405e10f6387f66bf18872dd694682b6535ff22fc7a6bcffd"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_policy.py",
+        "sha256": "8a01d32df8e56580c70e7e998e8396ebf4402310e4e9da25349ca157b945976d"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_resources.py",
+        "sha256": "698fc7f1ed7190c13e61118ed2e1e555502b91551a46ab33f96bc4ca4120d1f3"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_runtime.py",
+        "sha256": "a032b5ed2f46d8d20d4d30ab743829276df5e1510ee08eaa164739d150087db1"
+      },
+      {
+        "path": "backend/app/services/conversation_environment_stream.py",
+        "sha256": "52d52d81dada972e108616e4f866ca08f558376c5a24b76e638b826e890c5e9d"
+      },
+      {
+        "path": "backend/app/services/conversation_environments.py",
+        "sha256": "75552e9c140b5d5e075a24a7d44a6b609e261a2020e4cb5091a306834e107e93"
+      },
+      {
+        "path": "backend/app/services/organization_secret.py",
+        "sha256": "8c7574f2d0fb926e4590ef6d6404536200f11e628deb531f973788261dca4b08"
+      },
+      {
+        "path": "backend/app/services/sandbox_connection.py",
+        "sha256": "b3ec01f75a6f37c4118978fcc73be6d2a8aa4126a4a071fc9ca2007046e11a43"
+      },
+      {
+        "path": "backend/app/services/sandbox_runtimes.py",
+        "sha256": "b393cd40bee14781b2a10466fe06384038c57c41dbe7d4881a9cff888ee9afc3"
+      },
+      {
+        "path": "backend/app/worker/tasks/conversation_environment_tasks.py",
+        "sha256": "836c9bfc70433a84048f8181e06b7d330710ef8c346131e93ffb835d3acfe6ba"
+      },
+      {
+        "path": "backend/pyproject.toml",
+        "sha256": "7582235599ae91e6c231e95aaaf968960575ec97c60cec77758a8d8099f5a6ad"
+      },
+      {
+        "path": "backend/tests/integration/test_browser_profiles.py",
+        "sha256": "c1905df558db70f98401c48ae993cee70a3c3a6caf79cc51cc62bd6f220caf2d"
+      },
+      {
+        "path": "backend/tests/test_agent_templates.py",
+        "sha256": "74b0655bb8e813d182841b97adda1ab25c88579a05977c2e11e6ef02176e89c2"
+      },
+      {
+        "path": "backend/tests/test_browser_profile.py",
+        "sha256": "d7d264d1c082acab8e8bb0b4bd348ef9c0522f575158afcee9b0ce3eecc88a71"
+      },
+      {
+        "path": "backend/tests/test_browser_profile_repository.py",
+        "sha256": "e0bfc63aa6023e663062b0f4b91d3214227e6a3ddaccd592e7fc45879e3db4be"
+      },
+      {
+        "path": "backend/tests/test_browser_sign_in_service.py",
+        "sha256": "2c40b5abce71bc5338345344d7456d9bd55e1ae911e378797e73f9f9b6a47c04"
+      },
+      {
+        "path": "backend/tests/test_browser_use.py",
+        "sha256": "0e5ae4a62846198887c396cebaf9ea6c7228de194eb4db6d25a5304e7e448309"
+      },
+      {
+        "path": "backend/tests/test_computer_use.py",
+        "sha256": "e43db7774208a1d1f02694d110356f82964ab46ba8da376d3db342a5d0aa6e8b"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_agent_coordinator.py",
+        "sha256": "6514880e359d18943cf46cab588a0ab3cdc5d68d481b83e01557326ed8b3143c"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_browser.py",
+        "sha256": "b9dffba607fdd5b2ccccabe37cb207587e1f093e33a4385efc17f6acd232c37f"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_jobs.py",
+        "sha256": "cc53adbaccc1d13ecae6d25ff368cffd5409864d41464e026f7e169157e08067"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_lifecycle.py",
+        "sha256": "16148b32c4e7848f77129f2e94c4d07ff766405458af42a834be901bb16ca8aa"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_managed_browser.py",
+        "sha256": "62024dd1ee689261f8a6dcd523c71bd04500865bfebcb533013700465e5c5c68"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_policy.py",
+        "sha256": "7389e18217f3b37dac43f3b814938536dcde33d809d7674efd6828bf24cf22f0"
+      },
+      {
+        "path": "backend/tests/test_conversation_environment_stream.py",
+        "sha256": "8e5aadf4b42e5a2e1995613c5eedf156edf77be6c8dc681d07b97ee21ab4863c"
+      },
+      {
+        "path": "backend/tests/test_desktop_session.py",
+        "sha256": null
+      },
+      {
+        "path": "backend/tests/test_retained_browser_tools.py",
+        "sha256": "961ac7a90ae36f2231ac5fc8b387e100310f5442823ea6c8faa287b7b5117e5d"
+      },
+      {
+        "path": "backend/tests/test_sandbox_connections.py",
+        "sha256": "cdfce76a15e4f2bb14af8f2026ac578b9b978d23f20157c75eda443b10819335"
+      },
+      {
+        "path": "backend/tests/test_sandbox_runtime_catalog.py",
+        "sha256": "d84d5bb8d1ec8dd55423b5cc80a57fcd39a036f4711c0ca0a649f6f02d88353f"
+      },
+      {
+        "path": "backend/tests/test_secrets.py",
+        "sha256": "1ad8613fd7263814625a51158bb3db3f90ffa19f487a6be4f95d385a406380e9"
+      },
+      {
+        "path": "backend/tests/test_vault_rotate.py",
+        "sha256": "98fe40d97685ce7db1c8a1957fb2a96626ad877adc5cd7bdd4dde6f93ef92e0d"
+      },
+      {
+        "path": "deploy/computer/Dockerfile",
+        "sha256": "4f6d309e746d41037aa9613f84d92095112b24fe3c2dfa010254b2c920e95bfd"
+      },
+      {
+        "path": "deploy/computer/Dockerfile.dockerignore",
+        "sha256": "f3cc06da223df123bf6644cab61fd8112f96d5ddb80fff6fdac1b29c42defe8d"
+      },
+      {
+        "path": "deploy/computer/desktop_apps.py",
+        "sha256": "033621f66a177c465a4e47aeed6b5b501bae96c93c1c87d5efd6586cc615d026"
+      },
+      {
+        "path": "docker-compose-dev.yml",
+        "sha256": "ddda307bbbff191baa26c9923d1b672d0282e841caac96f267d3fe72deebe630"
+      },
+      {
+        "path": "docker-compose-prod.yml",
+        "sha256": "de759b11bbaa5995822d297edb45736ff8e79e86b22e35d9af173ea35debf39b"
+      },
+      {
+        "path": "docker-compose.yml",
+        "sha256": "ad7b98401851ff30ba8c67b7f69fef029fe9a121955235c20186939b671457d7"
+      },
+      {
+        "path": "docs/sandbox.de.md",
+        "sha256": "3915cfd51c2972e57ce4bf6386434c3e0952822906082514ede025e3612f3fc3"
+      },
+      {
+        "path": "docs/sandbox.es.md",
+        "sha256": "c6cabf4deb2321eaad481cd05f362b7a03c3212820013b4b2848a9014236021c"
+      },
+      {
+        "path": "docs/sandbox.md",
+        "sha256": "1a16a6e83d63bedb88a67a7dd3fabb5a2ba68dbe523a749d5d41059bc70cbfe1"
+      },
+      {
+        "path": "docs/sandbox.pl.md",
+        "sha256": "cc5874f4fc50b1867bb8b1c01079c0cd9dec93af2c68400e80470852ebdd9431"
+      },
+      {
+        "path": "docs/secrets.de.md",
+        "sha256": "0e91c27b09505a84e18bce34eca0bf7316c0bab3d9ddd97b0b8f06f49e540bdb"
+      },
+      {
+        "path": "docs/secrets.es.md",
+        "sha256": "03585f0959cfc58c4922a4981e9a9619a765da3fcc62652bc2e01882209a4f2b"
+      },
+      {
+        "path": "docs/secrets.md",
+        "sha256": "a0c31419d2f8dc56670e0730b33f05c716abae9561fe4d45994dc4262d274005"
+      },
+      {
+        "path": "docs/secrets.pl.md",
+        "sha256": "b56328d696f1797d8b31039e4f849c00cc31ac8a265ae3a0e769928da4e91020"
+      },
+      {
+        "path": "docs/security.de.md",
+        "sha256": "5197b0aae36986e6a06d1a91848899f6469bfe1cc19f8ecfd27ebe139302fe70"
+      },
+      {
+        "path": "docs/security.es.md",
+        "sha256": "0109440570b3c42496fd632372162a70f7dbfe4b7d9e008588e6378272b22801"
+      },
+      {
+        "path": "docs/security.md",
+        "sha256": "60cf31452744fcdf768a6e70009c05ce266f7dadd4ab1098038e9e5ca1b512c2"
+      },
+      {
+        "path": "docs/security.pl.md",
+        "sha256": "4a2d9f35d1ea37c4036615a7a57a5343e16c18c3214163cd60c2490c53c0b220"
+      },
+      {
+        "path": "frontend/messages/de.json",
+        "sha256": "c98c04f895ffd47e439e81a1b02aadd37f0edcc1fd2a25dccbc568029b9b8e33"
+      },
+      {
+        "path": "frontend/messages/en.json",
+        "sha256": "f80c0d2fb2b39d4d97d39e27de05f1e5cb23056f9224782867e92b71b24c6ef4"
+      },
+      {
+        "path": "frontend/messages/fr.json",
+        "sha256": "7fe0abd89dc73ccbb799191a5a5ebf5a16656c064ab7c09def31f391a8ed2395"
+      },
+      {
+        "path": "frontend/messages/nl.json",
+        "sha256": "4421d95325bdc9d5d9e937806408c00f68a69d8ddee7a3535c665183963e5739"
+      },
+      {
+        "path": "frontend/messages/pl.json",
+        "sha256": "affd5ce32f184def1168322169d78b119a8e83a48ab64fe950c8cc36b7e30d47"
+      },
+      {
+        "path": "frontend/messages/pt.json",
+        "sha256": "82f91b4c3a2610299096f875dcc1a9d25c9b9577248d85fae72e5edfa90ac569"
+      },
+      {
+        "path": "frontend/messages/tr.json",
+        "sha256": "3283aa4f34fc7863835e886e9ccf04a10902a33fe8ff115353d3c751ed409865"
+      },
+      {
+        "path": "frontend/src/components/agents/capability-workbench.tsx",
+        "sha256": "5afc923d84b6f69e1b92dbdf79df08d43176090e9d44fd07a149419ed47fcaff"
+      },
+      {
+        "path": "frontend/src/components/agents/environment-connection-status.test.tsx",
+        "sha256": "746c57336df424a2a526608c0e363f202bde8d965aeb729787ff9a4f6a2bebda"
+      },
+      {
+        "path": "frontend/src/components/agents/environment-connection-status.tsx",
+        "sha256": "c676210f97f0ab911ced8c3a9cf4e4fac2ca01d3180d90006a2462752843f24f"
+      },
+      {
+        "path": "frontend/src/components/agents/schema-form.test.tsx",
+        "sha256": "0181e5abec7c6d5fefc5ffb312778cbcfd3acfcd5463db5fa60bd17647d6300a"
+      },
+      {
+        "path": "frontend/src/components/agents/schema-form.tsx",
+        "sha256": "003e3a128f4796972a203781e9135a3efafa1280290394fbf099fce01ca118e0"
+      },
+      {
+        "path": "frontend/src/components/chat/browser-card.test.tsx",
+        "sha256": "df7d60d8b3acb091767abae70a79c488ecd2fcae5633f5bcfd6d4408ad52d8e3"
+      },
+      {
+        "path": "frontend/src/components/chat/browser-card.tsx",
+        "sha256": "b4853b69d318e2c37e661b443cc40d508b700b5726a3bfb749931e39a6791604"
+      },
+      {
+        "path": "frontend/src/components/chat/browser-window.test.tsx",
+        "sha256": "a1cf5daa49218abcc02d8d5fa2b8848c32d0d48d655e72439570f4d6344ac9d8"
+      },
+      {
+        "path": "frontend/src/components/chat/browser-window.tsx",
+        "sha256": "9b8eae27cca5a166747b502aa342dba70076b6609b9c3d2afe84c8b821ed451f"
+      },
+      {
+        "path": "frontend/src/components/chat/live-viewport.test.tsx",
+        "sha256": "2f1df21378a6ffa635ab7f266ae1c3c4652e17795d1593dcfaefb5668b17c2db"
+      },
+      {
+        "path": "frontend/src/components/chat/live-viewport.tsx",
+        "sha256": "a93a140d24f30019baeec1a0a0f2cb7c60be0d4e65984d15927bbf966ed08f4f"
+      },
+      {
+        "path": "frontend/src/components/sandboxes/connection-dialog.test.tsx",
+        "sha256": "edabff15e906122c8aaade4ebb5be78d02d06e5ddf5a7b332ab1985269ba6019"
+      },
+      {
+        "path": "frontend/src/components/sandboxes/connection-dialog.tsx",
+        "sha256": "4c9a02ee51329152ed862241f6a5bb3e682e9a618189777be2917a23b7a96449"
+      },
+      {
+        "path": "frontend/src/components/sandboxes/policy-panel.test.tsx",
+        "sha256": "587b86e91b7509261945a460856f68ff3d62c3153004ea927d25041bccfd43d3"
+      },
+      {
+        "path": "frontend/src/components/sandboxes/policy-panel.tsx",
+        "sha256": "9386ec011e97045f6bc378ceaa46cbb1e098e1d109e18dda9d1e08e79a93ecfb"
+      },
+      {
+        "path": "frontend/src/components/sandboxes/runtime-field.test.tsx",
+        "sha256": "dae804b178c73676269bf512730215ee745e39d8fe991151d4cf2ff74c486746"
+      },
+      {
+        "path": "frontend/src/lib/sandbox-connections-api.ts",
+        "sha256": "2305edc4e3626822c9e4da1f8b6458c4a28e6302089613891798ac73242fafee"
+      },
+      {
+        "path": "frontend/src/types/agents.ts",
+        "sha256": "0cd92d80e884fbf75e48bb188ecf40f5c16653868b22f5b2fc440b932a403024"
+      }
+    ]
+  }
+}
