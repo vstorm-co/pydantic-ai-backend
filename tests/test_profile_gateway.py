@@ -3,6 +3,7 @@
 import base64
 import json
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -656,3 +657,110 @@ def test_initial_profile_discovery_is_busy_until_admission_completes(tmp_path, m
         assert app.state.service._inflight["profile"] == 1
         client.portal.call(gateway.end, "profile", "browser", headers["X-Sandbox-Token"])
         assert app.state.service._inflight.get("profile", 0) == 0
+
+
+@pytest.mark.parametrize("restored", [False, True])
+@pytest.mark.parametrize("failure", ["timeout", "channel"])
+def test_native_context_start_failure_is_controlled_and_preserves_the_last_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str, restored: bool
+) -> None:
+    import anyio
+
+    from pydantic_ai_backends.backends.docker._browser_bridge import BrowserChannelError
+    from pydantic_ai_backends.remote import _interactive
+    from tests.test_interactive_gateway import Channel
+
+    class UnavailableChannel(Channel):
+        async def receive(self) -> str:
+            if failure == "channel":
+                raise BrowserChannelError("sensitive-provider-detail")
+            await anyio.sleep_forever()
+
+    async def open_channel(sandbox: ProfileSandbox) -> Channel:
+        channel = UnavailableChannel()
+        sandbox.channels.append(channel)
+        return channel
+
+    with setup(tmp_path) as (client, headers, built, app, clock):
+        if restored:
+            assert client.post(PATH, headers=headers, json={"profile_key": KEY}).status_code == 200
+            assert client.post(PATH + "/suspend", headers=headers).status_code == 204
+        archive_path = tmp_path / "profile/private/browser-profile.enc"
+        previous = archive_path.read_bytes() if restored else None
+        with monkeypatch.context() as patch:
+            patch.setattr(_interactive, "PROFILE_CONTEXT_SECONDS", 0.01)
+            patch.setattr(ProfileSandbox, "open_browser_channel", open_channel)
+            response = client.post(PATH, headers=headers, json={"profile_key": KEY})
+        assert response.status_code == 503
+        assert response.json() == {
+            "detail": "Interactive environment startup is temporarily unavailable"
+        }
+        assert "sensitive-provider-detail" not in response.text
+        assert KEY not in response.text
+        assert built[-1].channels[-1].closed
+        assert built[-1].stopped == 1
+        assert app.state.service.manager.session_count == 0
+        assert app.state.service._inflight.get("profile", 0) == 0
+        assert not app.state.interactive._entries
+        assert (archive_path.read_bytes() if archive_path.exists() else None) == previous
+        # A later explicit Start proves neither admission lock nor capacity leaked.
+        resumed = client.post(PATH, headers=headers, json={"profile_key": KEY})
+        assert resumed.status_code == 200
+        assert resumed.json()["profile_restored"] is restored
+
+
+async def test_cancelled_native_context_discovery_remains_cancellation_after_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from pydantic_ai_backends.remote import wire
+    from pydantic_ai_backends.remote._interactive import EnvironmentStart, InteractiveGateway
+    from pydantic_ai_backends.remote.server import SandboxRuntime, _Service
+    from tests.test_interactive_gateway import Channel
+
+    entered = asyncio.Event()
+
+    class WaitingChannel(Channel):
+        async def receive(self) -> str:
+            entered.set()
+            await asyncio.Event().wait()
+            raise AssertionError("An unreleased channel cannot produce a reply")
+
+    channel = WaitingChannel()
+    sandbox = ProfileSandbox("profile", SandboxRuntime(image="test"))
+    service = _Service(
+        SandboxdConfig(
+            token=SERVICE["X-Sandbox-Token"],
+            runtimes={"browser": "test:image"},
+            workspace_root=str(tmp_path),
+            persist_browser_profiles=True,
+        ),
+        build_sandbox=lambda session_id, runtime: sandbox,
+    )
+    await service.open_session(
+        wire.CreateSessionRequest(session_id="profile", runtime="browser", tenant="tenant-one")
+    )
+    gateway = InteractiveGateway(service)
+
+    async def open_channel() -> Channel:
+        return channel
+
+    monkeypatch.setattr(sandbox, "open_browser_channel", open_channel)
+    task = asyncio.create_task(
+        gateway.start(
+            "profile", "browser", EnvironmentStart(profile_key=KEY), SERVICE["X-Sandbox-Token"]
+        )
+    )
+    try:
+        await entered.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert channel.closed and sandbox.stopped == 1
+        assert not gateway.registry._entries and not gateway.resources
+        assert service._inflight.get("profile", 0) == 0
+    finally:
+        task.cancel()
+        await gateway.registry.shutdown()
+        await service.shutdown()

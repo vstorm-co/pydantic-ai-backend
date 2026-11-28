@@ -205,6 +205,7 @@ def _key(session_id: str, kind: Kind) -> str:
 
 CDP_COMMAND_SECONDS = 30.0
 FRESH_PROBE_SECONDS = 10.0
+PROFILE_CONTEXT_SECONDS = 10.0
 MAX_PENDING_COMMANDS = 128
 
 
@@ -429,7 +430,7 @@ class InteractiveGateway:
             raise HTTPException(501, "This runtime cannot attach a persistent browser")
         channel = await sandbox.open_browser_channel()
         try:
-            with anyio.fail_after(10):
+            with anyio.fail_after(PROFILE_CONTEXT_SECONDS):
                 await channel.send(json.dumps({"id": 1, "method": "Target.getBrowserContexts"}))
                 while True:
                     reply = _OBJECT.validate_json(await channel.receive())
@@ -657,6 +658,10 @@ class InteractiveGateway:
             raise HTTPException(410, str(error)) from error
         except (BrowserProfileError, SandboxUnavailableError, SandboxProbeError) as error:
             raise HTTPException(503, "Browser profile restore or retirement failed") from error
+        except (TimeoutError, BrowserChannelError) as error:
+            raise HTTPException(
+                503, "Interactive environment startup is temporarily unavailable"
+            ) from error
         return self._snapshot(session_id, snapshot)
 
     async def inspect(

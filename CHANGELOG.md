@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   this is not a resume-time or production-capacity guarantee. See the
   [benchmark methods and raw results](benchmarks/managed_environments/README.md#follow-up-application-acceptance-and-current-desktop-ab).
 
+### Fixed
+
+- Return a controlled HTTP 503 when native Browser profile discovery times out
+  or its channel fails during startup. Preserve the last encrypted profile,
+  bounded cleanup and cancellation; the discovery timeout remains ten seconds.
+
 ## [0.2.42] - 2026-11-27
 
 ### Changed
