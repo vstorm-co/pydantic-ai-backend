@@ -28,10 +28,10 @@
 integrations and console tools for Pydantic AI agents. Use native Browser/Desktop APIs
 without a model call, or connect an agent through its workspace and toolset.
 
-!!! info "Browser and Desktop: unreleased preview"
-    These APIs are being validated from local wheels. The current PyPI release does not
-    include them. See [Browser environments](browser.md), [Desktop environments](desktop.md)
-    and the [validation scope](design-environments.md) before trying the preview.
+!!! info "Browser and Desktop in version 0.3.0"
+    These APIs target the planned 0.3.0 release. Version-pinned installation commands
+    require publication to PyPI. See [Browser environments](browser.md),
+    [Desktop environments](desktop.md) and the [validation scope](design-environments.md).
 
 Your application owns tenant authorization and UI. `sandboxd` manages containers and their
 limits; environment APIs expose exact identities and lifecycle operations. Retaining files
@@ -43,11 +43,11 @@ is different from retaining a live browser's DOM or unsaved desktop state.
 
     A container on this host, or behind `sandboxd` so your app never holds the Docker socket
 
-- :material-web: **Browser use — preview**
+- :material-web: **Browser use**
 
     Private Chromium contexts, exact tabs, screenshots and input, managed through sandboxd
 
-- :material-monitor: **Computer use — preview**
+- :material-monitor: **Computer use**
 
     Desktop screenshots, keyboard/mouse and application launching over existing workspaces
 

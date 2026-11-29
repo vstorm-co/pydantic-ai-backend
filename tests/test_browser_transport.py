@@ -126,11 +126,6 @@ def test_discovery_never_follows_the_advertised_authority() -> None:
 
 
 async def test_invalid_connection_configuration_is_rejected() -> None:
-    socket = Socket()
-    with pytest.raises(ValueError):
-        WebSocketCDP(socket, timeout=0)
-    with pytest.raises(ValueError):
-        await WebSocketCDP.connect("ws://localhost", timeout=0)
     for endpoint in ["file:///tmp", "ws:///missing", "http://host/#fragment"]:
         with pytest.raises(ValueError):
             await WebSocketCDP.connect(endpoint)
@@ -146,6 +141,7 @@ async def test_optional_websocket_connection(
     connected: list[str] = []
 
     async def connect(url: str, **_kwargs: object) -> Socket:
+        assert _kwargs["open_timeout"] == 0.25
         connected.append(url)
         return socket
 
@@ -158,7 +154,7 @@ async def test_optional_websocket_connection(
         )
     )
     monkeypatch.setattr(httpx, "AsyncClient", lambda **_kwargs: client)
-    cdp = await WebSocketCDP.connect(f"{scheme}://browser:9222")
+    cdp = await WebSocketCDP.connect(f"{scheme}://browser:9222", timeout=0.25)
     assert connected == [
         "ws://browser:9222/devtools/browser/opaque" if scheme == "http" else "ws://browser:9222"
     ]
@@ -198,3 +194,40 @@ async def test_missing_optional_transport_has_install_hint(monkeypatch: pytest.M
     monkeypatch.setitem(sys.modules, "websockets.asyncio.client", None)
     with pytest.raises(ImportError, match="pydantic-ai-backend\\[browser\\]"):
         await WebSocketCDP.connect("ws://browser:9222")
+
+
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), -float("inf"), 0.0, -1.0])
+async def test_nonpositive_or_nonfinite_timeout_is_refused_before_opening_resources(
+    monkeypatch: pytest.MonkeyPatch,
+    timeout: float,
+) -> None:
+    socket = Socket()
+    with pytest.raises(ValueError, match="positive and finite"):
+        WebSocketCDP(socket, timeout=timeout)
+    # Invalid timeouts are rejected even before optional transport dependencies
+    # or endpoint discovery can open network resources.
+    monkeypatch.setitem(sys.modules, "websockets.asyncio.client", None)
+    for endpoint in ("http://browser:9222", "ws://browser:9222"):
+        with pytest.raises(ValueError, match="positive and finite"):
+            await WebSocketCDP.connect(endpoint, timeout=timeout)
+    assert socket.sent == [] and not socket.closed
+
+
+async def test_finite_timeout_bounds_socket_close_and_allows_cleanup_retry() -> None:
+    class WaitingSocket(Socket):
+        def __init__(self) -> None:
+            super().__init__()
+            self.release_close = asyncio.Event()
+
+        async def close(self) -> None:
+            await self.release_close.wait()
+            await super().close()
+
+    socket = WaitingSocket()
+    cdp = WebSocketCDP(socket, timeout=0.01)
+    with pytest.raises(TimeoutError):
+        await cdp.aclose()
+    assert not socket.closed
+    socket.release_close.set()
+    await cdp.aclose()
+    assert socket.closed

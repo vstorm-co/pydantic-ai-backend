@@ -1,6 +1,6 @@
 # Browser API
 
-Unreleased preview. See [Browser environments](../browser.md) for lifetime and network contracts.
+API reference for the planned 0.3.0 release. See [Browser environments](../browser.md) for lifetime and network contracts.
 
 ::: pydantic_ai_backends.browser.SandboxdBrowser
 

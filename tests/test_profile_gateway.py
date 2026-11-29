@@ -764,3 +764,87 @@ async def test_cancelled_native_context_discovery_remains_cancellation_after_cle
         task.cancel()
         await gateway.registry.shutdown()
         await service.shutdown()
+
+
+def test_profile_erasure_denial_retains_scope_and_token_until_retry(tmp_path, monkeypatch):
+    from pydantic_ai_backends.remote import server
+
+    original = server.shutil.rmtree
+    with setup(tmp_path) as (client, headers, built, app, clock):
+        assert client.post(PATH, headers=headers, json={"profile_key": KEY}).status_code == 200
+        assert client.post(PATH + "/suspend", headers=headers).status_code == 204
+        private = tmp_path / "profile/private"
+        saved = (private / "browser-profile.enc").read_bytes()
+
+        def denied(path, *args, **kwargs):
+            if Path(path) == private:
+                raise PermissionError("private host path and credentials must not leak")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(server.shutil, "rmtree", denied)
+        failed = client.delete(PATH + "/profile", headers=headers)
+        assert failed.status_code == 503
+        assert "private host path" not in failed.text
+        assert (private / "browser-profile.enc").read_bytes() == saved
+        assert (tmp_path / "profile/.scope.json").exists()
+        assert app.state.service._sessions["profile"].token == headers["X-Sandbox-Token"]
+        app.state.service._forget("profile")
+        assert "profile" in app.state.service._sessions
+        assert client.post(PATH, headers=headers, json={"profile_key": KEY}).status_code == 409
+        assert (
+            client.post(
+                "/sessions",
+                headers=SERVICE,
+                json={
+                    "session_id": "profile",
+                    "runtime": "browser",
+                    "tenant": "tenant-one",
+                    "reuse": True,
+                },
+            ).status_code
+            == 409
+        )
+        monkeypatch.setattr(server.shutil, "rmtree", original)
+        assert client.delete(PATH + "/profile", headers=headers).status_code == 204
+        assert not (tmp_path / "profile").exists()
+        assert "profile" not in app.state.service._sessions
+
+
+def test_profile_erasure_reports_real_filesystem_denial(tmp_path):
+    import os
+
+    if os.geteuid() == 0:
+        pytest.skip("root bypasses POSIX directory write permissions")
+    with setup(tmp_path) as (client, headers, built, app, clock):
+        assert client.post(PATH, headers=headers, json={"profile_key": KEY}).status_code == 200
+        assert client.post(PATH + "/suspend", headers=headers).status_code == 204
+        private = tmp_path / "profile/private"
+        private.chmod(0o500)
+        try:
+            assert client.delete(PATH + "/profile", headers=headers).status_code == 503
+            assert (private / "browser-profile.enc").exists()
+            assert (tmp_path / "profile/.scope.json").exists()
+        finally:
+            private.chmod(0o700)
+        assert client.delete(PATH + "/profile", headers=headers).status_code == 204
+        assert not (tmp_path / "profile").exists()
+
+
+def test_profile_purge_removes_root_files_and_payload_links_without_following_them(tmp_path):
+    outside = tmp_path / "outside-private-file"
+    outside.write_text("unrelated retained data")
+    with setup(tmp_path) as (client, headers, built, app, clock):
+        assert client.post(PATH, headers=headers, json={"profile_key": KEY}).status_code == 200
+        assert client.post(PATH + "/suspend", headers=headers).status_code == 204
+        session = tmp_path / "profile"
+        payload = session / "session-note.txt"
+        payload.write_text("session-owned data")
+        link = session / "external-shortcut"
+        link.symlink_to(outside)
+
+        assert client.delete(PATH + "/profile", headers=headers).status_code == 204
+
+        assert not payload.exists()
+        assert not link.is_symlink()
+        assert not session.exists()
+        assert outside.read_text() == "unrelated retained data"

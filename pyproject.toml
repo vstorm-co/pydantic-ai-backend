@@ -1,6 +1,6 @@
 [project]
 name = "pydantic-ai-backend"
-version = "0.2.42"
+version = "0.3.0"
 description = "Sandbox, browser and desktop environments for Pydantic AI agents"
 readme = "README.md"
 license = "MIT"

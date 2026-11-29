@@ -364,3 +364,200 @@ def test_raw_session_delete_returns_retryable_503_without_losing_failed_retireme
             client.delete("/sessions/one", headers=headers, params={"purge": purge}).status_code
             == 204
         )
+
+
+async def test_cancelled_purge_keeps_its_fence_until_filesystem_worker_finishes(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    import threading
+
+    from fastapi import HTTPException
+
+    from pydantic_ai_backends.remote import server, wire
+    from tests.test_interactive_gateway import Harness
+
+    harness = Harness()
+    service = harness.app.state.service
+    service.config.workspace_root = str(tmp_path)
+    opened = await service.open_session(wire.CreateSessionRequest(session_id="one"))
+    entered, release = threading.Event(), threading.Event()
+    original = server._purge_session_directory
+
+    def delayed(directory):
+        entered.set()
+        assert release.wait(timeout=5)
+        original(directory)
+
+    monkeypatch.setattr(server, "_purge_session_directory", delayed)
+    closing = asyncio.create_task(service.close_session("one", purge=True))
+    try:
+        assert await asyncio.to_thread(entered.wait, 5)
+        closing.cancel()
+        await asyncio.sleep(0)
+        assert not closing.done()
+        assert service._sessions["one"].token == opened.token
+        with pytest.raises(HTTPException) as blocked:
+            await service.open_session(wire.CreateSessionRequest(session_id="one", reuse=True))
+        assert blocked.value.status_code == 409
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await closing
+        assert "one" not in service._closing
+        assert "one" in service._purging
+        assert not (tmp_path / "one").exists()
+        await service.close_session("one", purge=True)
+        assert "one" not in service._purging
+        assert "one" not in service._sessions
+    finally:
+        release.set()
+        await asyncio.gather(closing, return_exceptions=True)
+        await service.shutdown()
+
+
+def test_workspace_sweep_retains_ownership_and_reports_no_success_after_payload_denial(
+    tmp_path, monkeypatch
+):
+    from pydantic_ai_backends.remote import server
+
+    bind_retained_session(tmp_path, "one", "tenant-one", "desktop")
+    directory = tmp_path / "one"
+    home = directory / "home"
+    home.mkdir()
+    (home / "private-file").write_text("private")
+    original = server.shutil.rmtree
+
+    def denied(path, *args, **kwargs):
+        if path == home:
+            raise PermissionError("private host details")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(server.shutil, "rmtree", denied)
+    config = SandboxdConfig(token="service", workspace_root=str(tmp_path), workspace_ttl=1)
+    assert server.sweep_workspaces(config, [], now=directory.stat().st_mtime + 2) == []
+    assert (directory / ".scope.json").exists()
+    assert (home / "private-file").read_text() == "private"
+    with pytest.raises(RetainedSessionConflict):
+        bind_retained_session(tmp_path, "one", "tenant-two", "desktop")
+    monkeypatch.setattr(server.shutil, "rmtree", original)
+    assert server.sweep_workspaces(config, [], now=directory.stat().st_mtime + 2) == ["one"]
+    assert not directory.exists()
+
+
+@pytest.mark.parametrize("operation", ["idle-reap", "open-capacity"])
+async def test_pending_purge_does_not_starve_other_hibernated_cleanup(tmp_path, operation):
+    from pydantic_ai_backends.remote import wire
+    from tests.test_interactive_gateway import Harness
+
+    harness = Harness()
+    service = harness.app.state.service
+    service.config.workspace_root = str(tmp_path)
+    first = await service.open_session(wire.CreateSessionRequest(session_id="one"))
+    await service.open_session(wire.CreateSessionRequest(session_id="two"))
+    await service.hibernate("one")
+    await service.hibernate("two")
+    service._sessions["one"].hibernated_at = 1
+    service._sessions["two"].hibernated_at = 2
+    service._purging.add("one")
+    try:
+        if operation == "idle-reap":
+            await service._reap_hibernated()
+        else:
+            service.config.max_open_sessions = 2
+            await service.open_session(wire.CreateSessionRequest(session_id="three"))
+            assert "three" in service._sessions
+        assert service._sessions["one"].token == first.token
+        assert "one" in service._purging
+        assert "two" not in service._sessions
+        await service.close_session("one", purge=True)
+    finally:
+        await service.shutdown()
+
+
+async def test_filesystem_mount_refusal_is_sanitized_and_retains_deletion_for_retry(tmp_path):
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from pydantic_ai_backends.remote import wire
+    from pydantic_ai_backends.remote._filesystem import FilesystemMountError
+    from tests.test_interactive_gateway import Harness
+
+    harness = Harness()
+    service = harness.app.state.service
+    service.config.workspace_root = str(tmp_path)
+    opened = await service.open_session(wire.CreateSessionRequest(session_id="one"))
+
+    def denied(session_id, *, purge):
+        raise FilesystemMountError("private adapter details")
+
+    service.filesystem_mounts = SimpleNamespace(suspend=denied)
+    try:
+        with pytest.raises(HTTPException) as failed:
+            await service.close_session("one", purge=True)
+        assert failed.value.status_code == 503
+        assert "private adapter details" not in failed.value.detail
+        assert service._sessions["one"].token == opened.token
+        assert (tmp_path / "one/.scope.json").exists()
+        service.filesystem_mounts = None
+        await service.close_session("one", purge=True)
+        assert not (tmp_path / "one").exists()
+    finally:
+        service.filesystem_mounts = None
+        await service.shutdown()
+
+
+async def test_retirement_io_propagates_an_executor_cancelled_before_start(monkeypatch):
+    import asyncio
+
+    from tests.test_interactive_gateway import Harness
+
+    service = Harness().app.state.service
+    loop = asyncio.get_running_loop()
+    queued = loop.create_future()
+    queued.cancel()
+    with monkeypatch.context() as patch:
+        patch.setattr(loop, "run_in_executor", lambda executor, call: queued)
+        with pytest.raises(asyncio.CancelledError):
+            await service._retirement_io(lambda: pytest.fail("cancelled work must not run"))
+
+
+async def test_reaper_rechecks_a_candidate_that_enters_purge_during_another_close(tmp_path):
+    from pydantic_ai_backends.remote import wire
+    from tests.test_interactive_gateway import Harness
+
+    service = Harness().app.state.service
+    service.config.workspace_root = str(tmp_path)
+    for name in ("one", "two", "three"):
+        await service.open_session(wire.CreateSessionRequest(session_id=name))
+        await service.hibernate(name)
+        service._sessions[name].hibernated_at = 1
+    original = service.close_session
+
+    async def closing(session_id, purge=False):
+        if session_id == "one":
+            service._purging.add("two")
+        await original(session_id, purge=purge)
+
+    service.close_session = closing
+    try:
+        await service._reap_hibernated()
+        assert set(service._sessions) == {"two"}
+        await original("two", purge=True)
+    finally:
+        await service.shutdown()
+
+
+def test_purge_does_not_follow_a_symbolic_session_directory(tmp_path):
+    from pydantic_ai_backends.remote.server import _purge_session_directory
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    marker = outside / "private"
+    marker.write_text("untouched")
+    session = tmp_path / "session"
+    session.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(OSError, match="symbolic link"):
+        _purge_session_directory(session)
+    assert marker.read_text() == "untouched"
+    assert session.is_symlink()

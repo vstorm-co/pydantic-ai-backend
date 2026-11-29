@@ -46,7 +46,7 @@
 
 **Pydantic AI Backend** manages environments where agents work: sandboxes for code and files, browser sessions for web automation, and desktops for computer use. Applications can use the native Browser/Desktop APIs without a model call. Pydantic AI workspace integrations and the console toolset connect agents to those environments.
 
-> **Unreleased preview:** Browser/Desktop APIs and managed interactive sessions are being tested from local wheels in this branch. The current PyPI release does not include them. No new release is published as part of this preview. Existing workspace and console APIs remain available in released versions.
+> **Version 0.3.0:** Browser/Desktop APIs and managed interactive sessions are included in the planned 0.3.0 release. The installation commands below target that version and require its publication to PyPI.
 
 `sandboxd` owns container admission, resource limits and idle retirement. Browser sessions have exact context/tab identities, private debugger transport, and idle/maximum-lifetime policies; desktop adapters provide screenshots, physical input and application launching. Your application retains tenant authorization, user consent, model tools and UI. Workspace files, retained browser profiles, Desktop HOME and unsaved live state have separate lifetimes.
 
@@ -56,9 +56,9 @@
 
 | What You Want to Build | How This Library Helps |
 |------------------------|------------------------|
-| **Browser use (preview)** | Private Chromium sessions, exact tabs, screenshots and physical input |
-| **Computer use (preview)** | Linux desktop or external daemon, screenshots, keyboard/mouse and application launching |
-| **Environment management (preview)** | Explicit start/end, Browser retirement, Desktop attachment deadlines and control leases |
+| **Browser use** | Private Chromium sessions, exact tabs, screenshots and physical input |
+| **Computer use** | Linux desktop or external daemon, screenshots, keyboard/mouse and application launching |
+| **Environment management** | Explicit start/end, Browser retirement, Desktop attachment deadlines and control leases |
 | **AI Coding Assistant** | Console tools with file ops + code execution, in any workspace |
 | **Multi-User Web App** | A container per session, reached again by its ref |
 | **Code Review Bot** | A read-only workspace: write and execute tools are never offered |
@@ -97,16 +97,18 @@ pip install "pydantic-ai-backend[server]"
 pip install "pydantic-ai-backend[remote]"
 ```
 
-## Browser use and computer use preview
+## Browser use and computer use
 
-Build the package locally before installing the new optional extras:
+For the planned 0.3.0 release, install these extras after publication to PyPI:
 
 ```bash
-uv build --wheel --out-dir dist
-uv pip install --reinstall "dist/pydantic_ai_backend-0.2.42-py3-none-any.whl[browser,desktop,server,workspaces]"
+pip install "pydantic-ai-backend[browser,desktop,workspaces]==0.3.0"
+# Install sandboxd separately on its service host.
+pip install "pydantic-ai-backend[server]==0.3.0"
 ```
 
-This installs the wheel from this checkout; its metadata version alone does not identify the unreleased source. Record the wheel SHA-256 when comparing test runs.
+Use the matching service version for managed Browser/Desktop APIs. Before
+publication, validate a local wheel and retain its SHA-256 with test results.
 
 | API | What it owns | What closing means |
 | --- | --- | --- |

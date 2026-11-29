@@ -6,8 +6,8 @@ Guidance for Claude Code when working on this repository.
 
 **pydantic-ai-backend** manages agent environments: Pydantic AI workspaces
 (Docker, sandboxd, Kubernetes, Daytona, a JSON state document), console tools,
-Browser use and Computer use backends. The interactive APIs are an unreleased
-preview validated from local wheels. It is designed to work with pydantic-ai and
+Browser use and Computer use backends. The interactive APIs target the planned 0.3.0 release; local wheels remain
+the validation artifact before publication. It is designed to work with pydantic-ai and
 pydantic-deep; native browser/desktop operations do not require a model call.
 
 Key pattern: **Pydantic AI workspaces** — tools reach the environment through
@@ -17,7 +17,7 @@ protocol of its own.
 ## Commands
 
 ```bash
-uv sync --all-extras --group dev  # Install all dependencies
+uv sync --all-extras  # Install all dependencies
 uv run pytest                      # Run tests
 uv run coverage run -m pytest && uv run coverage report  # Test with coverage
 uv run ruff check .                # Lint

@@ -60,6 +60,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, TypeVar
 
+import anyio
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -1161,6 +1162,31 @@ def _stopped_at(state: dict[str, Any]) -> float | None:
         return None
 
 
+def _purge_session_directory(directory: Path) -> None:
+    """Remove retained data before its immutable ownership marker, or fail visibly.
+
+    Keeping scope until all payloads are gone prevents a partial purge from
+    making another tenant's surviving HOME files look like an unclaimed name.
+    """
+    if directory.is_symlink():
+        raise OSError("Retained session directory must not be a symbolic link")
+    try:
+        entries = list(directory.iterdir())
+    except FileNotFoundError:
+        return
+    ownership = {".scope.json", ".scope.lock"}
+    for entry in entries:
+        if entry.name in ownership:
+            continue
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink(missing_ok=True)
+    for name in ownership:
+        (directory / name).unlink(missing_ok=True)
+    directory.rmdir()
+
+
 def sweep_workspaces(config: SandboxdConfig, keep: Iterable[str], now: float) -> list[str]:
     """Delete workspace directories nobody is using any more.
 
@@ -1193,7 +1219,11 @@ def sweep_workspaces(config: SandboxdConfig, keep: Iterable[str], now: float) ->
             continue
         if not stat.S_ISDIR(info.st_mode) or now - info.st_mtime <= config.workspace_ttl:
             continue
-        shutil.rmtree(entry, ignore_errors=True)
+        try:
+            _purge_session_directory(entry)
+        except OSError as error:
+            _logger.warning("Workspace cleanup failed: %s (%s)", entry.name, type(error).__name__)
+            continue
         swept.append(entry.name)
     return swept
 
@@ -1384,6 +1414,9 @@ class _Service:
         # hibernating session would throw away the token its caller still holds.
         self._hibernating: set[str] = set()
         self._closing: set[str] = set()
+        # Failed/cancelled erasure keeps authority for a retry, without waking
+        # a partially removed HOME or browser profile through ordinary reuse.
+        self._purging: set[str] = set()
         self._storage_owner: StorageOwner | None = None
         self.manager = SessionManager(
             sandbox_factory=self._new_sandbox,
@@ -1396,7 +1429,11 @@ class _Service:
 
     def _in_use(self, session_id: str) -> bool:
         """Whether a command or a file operation is under way in the session."""
-        return self._inflight[session_id] > 0
+        return (
+            self._inflight[session_id] > 0
+            or session_id in self._closing
+            or session_id in self._purging
+        )
 
     def _forget(self, session_id: str) -> None:
         """Drop the bookkeeping for a session whose sandbox has been stopped.
@@ -1411,7 +1448,11 @@ class _Service:
         true about it is its usage sample.
         """
         self._usage_cache.pop(session_id, None)
-        if session_id in self._hibernating:
+        if (
+            session_id in self._hibernating
+            or session_id in self._closing
+            or session_id in self._purging
+        ):
             return
         self._sessions.pop(session_id, None)
         self._pending.pop(session_id, None)
@@ -1530,10 +1571,16 @@ class _Service:
             and now - record.hibernated_at >= self.config.idle_timeout
             and not self._in_use(session_id)
         ]
+        closed = 0
         for session_id in stale:
+            # Another candidate may have entered erasure while the previous
+            # close yielded to its provider. Recheck before taking authority.
+            if self._in_use(session_id):
+                continue
             await self.close_session(session_id)
-        if stale:
-            _logger.info("Closed %d session(s) asleep past the idle timeout", len(stale))
+            closed += 1
+        if closed:
+            _logger.info("Closed %d session(s) asleep past the idle timeout", closed)
 
     def _sweep_once(self) -> None:
         """One reclaim pass, off the event loop.
@@ -2135,7 +2182,7 @@ class _Service:
             for session_id, sandbox in self.manager.sessions.items()
             # A session with an operation in flight is working, whatever its
             # last-activity stamp says: that stamp is set when a command begins.
-            if session_id in self._sessions and not self._inflight[session_id]
+            if session_id in self._sessions and not self._in_use(session_id)
         ]
         candidates = [entry for entry in candidates if entry[0] >= threshold]
         if not candidates:
@@ -2166,7 +2213,7 @@ class _Service:
         asleep = [
             (record.hibernated_at, session_id)
             for session_id, record in self._sessions.items()
-            if record.hibernated_at is not None
+            if record.hibernated_at is not None and not self._in_use(session_id)
         ]
         if not asleep:
             raise HTTPException(
@@ -2285,16 +2332,20 @@ class _Service:
                 which is what makes a later attach find the same files; with it,
                 the session is gone for good.
         """
-        self._require_not_closing(session_id)
+        self._require_not_closing(session_id, purge=purge)
         self._closing.add(session_id)
+        if purge:
+            self._purging.add(session_id)
         try:
             await self._close_session(session_id, purge)
         finally:
             self._closing.discard(session_id)
 
-    def _require_not_closing(self, session_id: str) -> None:
+    def _require_not_closing(self, session_id: str, *, purge: bool = False) -> None:
         if session_id in self._closing:
             raise HTTPException(409, "Session is closing; retry after cleanup completes")
+        if session_id in self._purging and not purge:
+            raise HTTPException(409, "Session erasure is incomplete; retry deletion with purge")
 
     async def _close_session(self, session_id: str, purge: bool) -> None:
         original = self._sessions.get(session_id)
@@ -2317,27 +2368,53 @@ class _Service:
 
         await self.manager.release(session_id)
         if (
-            self._sessions.get(session_id) is original
-            and self._pending.get(session_id) is original_pending
-        ):
-            # An explicit close wins over a queued hibernate's keep-token flag.
-            self._hibernating.discard(session_id)
-            self._forget(session_id)
-        elif self._sessions.get(session_id) is not None:
+            self._sessions.get(session_id) is not original
+            or self._pending.get(session_id) is not original_pending
+        ) and self._sessions.get(session_id) is not None:
             raise HTTPException(
                 409, "Session identity changed during cleanup; replacement retained"
             )
 
-        if self.filesystem_mounts is not None:
-            await self._in_thread(
-                functools.partial(self.filesystem_mounts.suspend, session_id, purge=purge)
-            )
-        if purge:
-            session_dir = _session_dir(self.config, session_id)
-            if session_dir is not None:
-                await self._in_thread(
-                    functools.partial(shutil.rmtree, session_dir, ignore_errors=True)
+        try:
+            if self.filesystem_mounts is not None:
+                await self._retirement_io(
+                    functools.partial(self.filesystem_mounts.suspend, session_id, purge=purge)
                 )
+            if purge:
+                session_dir = _session_dir(self.config, session_id)
+                if session_dir is not None:
+                    await self._retirement_io(
+                        functools.partial(_purge_session_directory, session_dir)
+                    )
+        except (OSError, FilesystemMountError) as error:
+            raise HTTPException(
+                503, "Retained session erasure could not be confirmed; retry cleanup"
+            ) from error
+
+        # Finalize authority only after every retirement obligation succeeds.
+        # No await separates removing these fences from forgetting this identity.
+        self._hibernating.discard(session_id)
+        self._purging.discard(session_id)
+        self._closing.discard(session_id)
+        self._forget(session_id)
+
+    async def _retirement_io(self, call: Callable[[], None]) -> None:
+        """Keep erasure fenced until its worker stops, even if the caller cancels."""
+        pending = asyncio.get_running_loop().run_in_executor(self._executor, call)
+        cancelled = False
+        with anyio.CancelScope(shield=True):
+            try:
+                while True:
+                    try:
+                        await asyncio.shield(pending)
+                        return
+                    except asyncio.CancelledError:
+                        if pending.cancelled():
+                            raise
+                        cancelled = True
+            finally:
+                if cancelled:
+                    raise asyncio.CancelledError
 
     async def _discard(self, sandbox: Any) -> None:
         """Stop a sandbox and throw its container away, sync or async.

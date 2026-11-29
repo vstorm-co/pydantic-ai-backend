@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
 - Optional Browser and Desktop environment APIs, independent of agent/model calls.
 - Opt-in encrypted Chromium profiles retain sign-ins across sleep and container replacement; explicit suspend and purge separate retention from erasure. Applications supply vault-held keys and authorize tenant/session scope.
@@ -27,9 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   57,896,993 to 29,552,673 bytes (48.96%) while retaining cookies,
   localStorage and IndexedDB across restore. The 64 MiB bound is unchanged;
   this is not a resume-time or production-capacity guarantee. See the
-  [benchmark methods and raw results](benchmarks/managed_environments/README.md#follow-up-application-acceptance-and-current-desktop-ab).
+  [benchmark methods and raw results](https://github.com/vstorm-co/pydantic-ai-backend/blob/v0.3.0/benchmarks/managed_environments/README.md#follow-up-application-acceptance-and-current-desktop-ab).
 
 ### Fixed
+
+- Report failed environment erasure explicitly and preserve ownership and cleanup authority for retry; partial cleanup cannot expose retained state to another tenant or claim successful deletion.
+- Reject non-finite native CDP timeouts before opening resources, preserving bounded command and socket-close deadlines.
+- Close the owned CDP transport in the low-level browser example even when session setup or disposal fails.
 
 - Require TLS 1.2 or newer for the disposable HTTPS persistence benchmark fixture,
   with real handshake checks for modern clients and rejection of TLS 1.0/1.1.

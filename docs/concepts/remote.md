@@ -1074,9 +1074,9 @@ the normal workspace TTL sweep removes orphaned records after their workspace is
 gone. The application gateway must fail closed when a binding or lease is
 revoked, including for already running commands.
 
-## Interactive state retention (preview)
+## Interactive state retention
 
-The unreleased Browser/Desktop APIs add two opt-in startup settings alongside
+The Browser/Desktop APIs in version 0.3.0 add two opt-in startup settings alongside
 `workspace_root`: `persist_browser_profiles` / `SANDBOXD_PERSIST_BROWSER_PROFILES`
 and `persist_desktop_home` / `SANDBOXD_PERSIST_DESKTOP_HOME`. They reuse session
 storage and tenant/runtime bindings, independently of `persist_containers`.

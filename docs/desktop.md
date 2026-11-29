@@ -1,6 +1,6 @@
 # Desktop environments
 
-Install `pydantic-ai-backend[desktop]`. Native desktop operations require no model or agent. They work over the workspace an application already owns; they do not create a second computer.
+For the planned 0.3.0 release, install `pydantic-ai-backend[desktop]==0.3.0` after publication. Native desktop operations require no model or agent. They work over the workspace an application already owns; they do not create a second computer.
 
 ```python
 from pydantic_ai_backends.desktop import Key, TypeText, open_sandbox_desktop
@@ -38,7 +38,7 @@ For a manual sandboxd environment, explicitly start `POST /sessions/{session_id}
 
 ## Retaining files and settings
 
-For the local preview, set `SANDBOXD_PERSIST_DESKTOP_HOME=true` together with
+To enable retention in version 0.3.0, set `SANDBOXD_PERSIST_DESKTOP_HOME=true` together with
 `SANDBOXD_WORKSPACE_ROOT`. sandboxd stores Desktop HOME separately from the public
 workspace directory. Files in `/workspace` and settings under HOME, including
 `.config`, survive idle retirement and container replacement. Both follow the

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
 from typing import Protocol
@@ -55,8 +56,8 @@ class WebSocketCDP:
     """
 
     def __init__(self, socket: BrowserSocket, *, timeout: float = 30.0) -> None:
-        if timeout <= 0:
-            raise ValueError("The browser command timeout must be positive")
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("The browser command timeout must be positive and finite")
         self._socket = socket
         self._timeout = timeout
         self._sequence = 0
@@ -76,8 +77,8 @@ class WebSocketCDP:
         additional_headers: Mapping[str, str] | None = None,
     ) -> WebSocketCDP:
         """Connect directly to WS(S), or discover Chromium over HTTP(S)."""
-        if timeout <= 0:
-            raise ValueError("The browser command timeout must be positive")
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("The browser command timeout must be positive and finite")
         try:
             import httpx
             from websockets.asyncio.client import connect

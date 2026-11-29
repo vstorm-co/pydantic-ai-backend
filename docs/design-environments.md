@@ -1,6 +1,7 @@
 # Managed browser and desktop environments
 
-Implementation work in progress, 2026-11-28.
+Implementation and validation scope, established 2026-11-28.
+Release target: 0.3.0 (publication pending).
 
 Problem: Browser and Desktop runtimes in AgenticOS duplicate reusable infrastructure and built-in Browser shares one Chromium process. Move low-level browser/desktop APIs and managed session lifecycle to pydantic-ai-backend/sandboxd; retain model tools, product authorization and UI in AgenticOS.
 
@@ -8,4 +9,4 @@ Acceptance: typed Python 3.10+ APIs, optional dependencies; exact live identitie
 
 Scope: library browser/desktop packages, sandboxd lifecycle/gateway/runtime, docs/examples/tests, then AgenticOS adapters/runtime configuration. Preserve existing storage/workspace API and external/local providers.
 
-Validation sequence: build a local wheel, install it into isolated library/service and AgenticOS environments, exercise actual containers and record latency/resource/failure measurements, then refine through independent review. Publication, release tags and production rollout are deferred by the maintainer. Both PRs stay reviewable without claiming an unpublished package version exists.
+Validation sequence: build a local wheel, install it into isolated library/service and AgenticOS environments, exercise actual containers and record latency/resource/failure measurements, then refine through independent review. The maintainer plans to review and release SDK 0.3.0 before the AgenticOS release. Publication and release tags follow completed review and release checks; production rollout remains a separate decision. Historical candidate receipts describe the exact local wheels tested, not published release artifacts.

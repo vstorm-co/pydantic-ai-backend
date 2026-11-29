@@ -5,12 +5,13 @@ choose actions with a model or impose an application's authorization policy.
 Install its optional transport dependencies:
 
 ```bash
-pip install 'pydantic-ai-backend[browser]'
+pip install 'pydantic-ai-backend[browser]==0.3.0'
 ```
 
 ## Managed browser in sandboxd
 
-This API is an unreleased preview; build and install a local wheel from this branch.
+This API targets the planned 0.3.0 release. The install command above requires
+publication to PyPI. Use the matching sandboxd service version.
 Configure an allowed `browser` runtime on the service and create its sandboxd
 session first. The runtime must set `SANDBOXD_BROWSER_PROXY` to its operator-owned
 HTTP proxy and join an isolated network that can reach only that proxy. Browser
@@ -80,7 +81,7 @@ requires explicitly ending the existing environment first.
 
 ## Remembering sign-ins after sleep
 
-Persistent profiles are an opt-in feature of the local preview. Set
+Persistent profiles are opt-in in version 0.3.0. Set
 `SANDBOXD_PERSIST_BROWSER_PROFILES=true` and `SANDBOXD_WORKSPACE_ROOT` on sandboxd,
 then pass `profile_key` to `SandboxdBrowser.start()`. Generate it once with
 `base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()` and store it in your
@@ -100,6 +101,12 @@ references are refused rather than replaced silently.
 erases it and the session's retained files. Ephemeral End keeps its previous
 retirement behavior. Passive inspection does not wake a sleeping environment;
 call Start explicitly to restore it.
+
+Purge returns HTTP 503 when retained-data erasure cannot be confirmed. The service
+keeps the scoped token and session ownership so the authorized caller can retry
+purge after the storage failure is resolved. Starting, waking or reusing that
+session returns HTTP 409 while erasure is incomplete; a failed purge is not a
+successful sign-out or deletion.
 
 The profile archive is AES-256-GCM encrypted, bound to tenant and session, and
 written atomically into the session's private storage. The profile key is neither
@@ -140,15 +147,17 @@ from pydantic_ai_backends.browser import BrowserSession, WebSocketCDP
 
 async def browse(endpoint: str) -> None:
     transport = await WebSocketCDP.connect(endpoint)
-    session = await BrowserSession.create(transport)
     try:
-        tab = await session.new_tab()
-        await tab.navigate("https://example.com")
-        await tab.key("Tab")
-        await tab.type_text("Example")
-        await tab.key("Enter")
+        session = await BrowserSession.create(transport)
+        try:
+            tab = await session.new_tab()
+            await tab.navigate("https://example.com")
+            await tab.key("Tab")
+            await tab.type_text("Example")
+            await tab.key("Enter")
+        finally:
+            await session.aclose()
     finally:
-        await session.aclose()
         await transport.aclose()
 ```
 
@@ -208,7 +217,7 @@ Live registries and scoped session credentials are currently in memory. Restarti
 sandboxd does not restore those identities or authorize old session tokens.
 Applications must retain cleanup journals and operators must reconcile outstanding
 resources after service outages; the watchdog bounds their remaining browser
-lifetime, but does not restore them. This preview does not provide durable
+lifetime, but does not restore them. Version 0.3.0 does not provide durable
 interactive-session recovery.
 
 ## Live acceptance
