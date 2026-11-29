@@ -62,7 +62,7 @@ def test_fixture_negotiates_modern_tls(
         pytest.skip("This OpenSSL has no TLS 1.3")
     server, certificate = server_context
     client = client_context(certificate)
-    client.minimum_version = client.maximum_version = version
+    client.maximum_version = version
     left, right = socket.socketpair()
     with left, right, ThreadPoolExecutor(max_workers=1) as executor:
         left.settimeout(3)
@@ -75,22 +75,44 @@ def test_fixture_negotiates_modern_tls(
         assert result.result(timeout=3) in {"TLSv1.2", "TLSv1.3"}
 
 
-@pytest.mark.parametrize("legacy", [ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1])
+@pytest.mark.parametrize("protocol", ["-tls1", "-tls1_1"])
 def test_fixture_rejects_legacy_tls_at_the_server(
-    server_context: tuple[ssl.SSLContext, Path], legacy: ssl.TLSVersion
+    server_context: tuple[ssl.SSLContext, Path], protocol: str
 ) -> None:
     server, certificate = server_context
-    client = client_context(certificate)
-    # Enable legacy ciphers only on the test client so the server, not local
-    # OpenSSL client defaults, is what refuses the obsolete protocol.
-    client.set_ciphers("DEFAULT:@SECLEVEL=0")
-    with pytest.warns(DeprecationWarning):
-        client.minimum_version = client.maximum_version = legacy
-    left, right = socket.socketpair()
-    with left, right, ThreadPoolExecutor(max_workers=1) as executor:
-        left.settimeout(3)
-        right.settimeout(3)
-        result = executor.submit(serve, server, left)
-        with pytest.raises(ssl.SSLError):
-            client.wrap_socket(right, server_hostname="localhost")
-        assert result.result(timeout=3) == "UNSUPPORTED_PROTOCOL"
+    openssl = shutil.which("openssl")
+    assert openssl is not None
+    # An isolated legacy client probes the server policy without weakening
+    # any Python SSLContext used by the fixture or the modern clients.
+    with socket.socket() as listener, ThreadPoolExecutor(max_workers=1) as executor:
+        listener.settimeout(3)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+
+        def accept() -> str | None:
+            connection, _ = listener.accept()
+            with connection:
+                connection.settimeout(3)
+                return serve(server, connection)
+
+        outcome = executor.submit(accept)
+        result = subprocess.run(
+            [
+                openssl,
+                "s_client",
+                protocol,
+                "-connect",
+                "127.0.0.1:" + str(listener.getsockname()[1]),
+                "-CAfile",
+                str(certificate),
+                "-cipher",
+                "DEFAULT:@SECLEVEL=0",
+            ],
+            input=b"",
+            capture_output=True,
+            timeout=3,
+            check=False,
+        )
+        assert result.returncode != 0
+        assert b"alert protocol version" in result.stderr.lower()
+        assert outcome.result(timeout=3) == "UNSUPPORTED_PROTOCOL"
