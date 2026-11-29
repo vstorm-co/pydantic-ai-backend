@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Require TLS 1.2 or newer for the disposable HTTPS persistence benchmark fixture,
+  with real handshake checks for modern clients and rejection of TLS 1.0/1.1.
+
 - Return a controlled HTTP 503 when native Browser profile discovery times out
   or its channel fails during startup. Preserve the last encrypted profile,
   bounded cleanup and cancellation; the discovery timeout remains ten seconds.

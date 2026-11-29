@@ -167,13 +167,20 @@ class ProxyServer(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
+def fixture_tls_context(certificate: Path, private_key: Path) -> ssl.SSLContext:
+    """Keep the disposable login origin on TLS 1.2 or newer on every runtime."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certificate, private_key)
+    return context
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--certificate", type=Path, required=True)
     parser.add_argument("--private-key", type=Path, required=True)
     args = parser.parse_args()
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(args.certificate, args.private_key)
+    context = fixture_tls_context(args.certificate, args.private_key)
     with LoginServer(("0.0.0.0", 4443), LoginHandler) as https:
         https.auth_cookie = secrets.token_urlsafe(32)
         https.session_cookie = secrets.token_urlsafe(32)
