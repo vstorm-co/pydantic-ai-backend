@@ -23,7 +23,11 @@ import docker
 import httpx
 from docker.models.containers import Container
 from docker.models.networks import Network
-from proxy_acceptance import wait_ready
+
+if __package__:
+    from .proxy_acceptance import wait_ready
+else:
+    from proxy_acceptance import wait_ready
 from pydantic_ai.workspaces import Workspace, WorkspaceRef
 
 from pydantic_ai_backends.browser import (
@@ -33,6 +37,7 @@ from pydantic_ai_backends.browser import (
     SandboxdBrowser,
 )
 from pydantic_ai_backends.desktop import Key, Launch, TypeText, open_sandbox_desktop
+from pydantic_ai_backends.desktop._sandbox import DISPLAY
 from pydantic_ai_backends.remote.wire import SessionCreated
 from pydantic_ai_backends.workspaces import SandboxdWorkspace
 
@@ -63,6 +68,55 @@ async def evaluate_async(tab: BrowserTab, expression: str) -> object:
 
 def new_key() -> str:
     return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+
+
+_DESKTOP_FILES = (
+    '"$HOME/saved-acceptance.txt"',
+    '"$HOME/.config/persistence-acceptance/setting"',
+    "/workspace/saved-acceptance.txt",
+)
+_TERMINAL_READY = r"""
+for _ in $(seq 100); do
+    terminal=$(pgrep -nx xfce4-terminal || true)
+    if [ -n "$terminal" ]; then
+        shell=$(pgrep -P "$terminal" -x bash || true)
+        if [ -n "$shell" ]; then
+            input=$(readlink "/proc/$shell/fd/0" || true)
+            case "$input" in
+                /dev/pts/*)
+                    window=$(xdotool search --onlyvisible --pid "$terminal" | head -n 1)
+                    if [ -n "$window" ]; then
+                        xdotool windowactivate --sync "$window" && exit 0
+                    fi
+                    ;;
+            esac
+        fi
+    fi
+    sleep 0.1
+done
+exit 1
+"""
+
+
+async def terminal_ready(workspace: Workspace) -> None:
+    """Wait for this fixture's terminal window and shell PTY before typing."""
+    result = await workspace.run(
+        ["sh", "-c", _TERMINAL_READY], env={"DISPLAY": DISPLAY}, timeout=15
+    )
+    assert result.exit_code == 0, "The fixture terminal did not become ready for input"
+
+
+async def require_desktop_files(workspace: Workspace, marker: str, *, phase: str) -> None:
+    """Require every saved file, without mistaking the final shell command for all writes."""
+    for _ in range(50):
+        confirmed = []
+        for path in _DESKTOP_FILES:
+            result = await workspace.run(["sh", "-c", "cat " + path])
+            confirmed.append(result.exit_code == 0 and result.stdout == marker)
+        if all(confirmed):
+            return
+        await asyncio.sleep(0.1)
+    raise AssertionError("Desktop files were not all confirmed " + phase)
 
 
 class Acceptance:
@@ -443,19 +497,20 @@ class Acceptance:
         desktop = await open_sandbox_desktop(workspace, width=1024, height=768)
         terminal = next(app for app in await desktop.apps() if app.id == "xfce4-terminal")
         await desktop.perform(Launch(app=terminal.id))
+        await terminal_ready(workspace)
         marker = secrets.token_hex(16)
         command = (
-            'mkdir -p "$HOME/.config/persistence-acceptance"; '
-            "printf %s " + shlex.quote(marker) + ' > "$HOME/saved-acceptance.txt"; '
+            'mkdir -p "$HOME/.config/persistence-acceptance" && '
+            "printf %s " + shlex.quote(marker) + ' > "$HOME/saved-acceptance.txt" && '
             "printf %s "
             + shlex.quote(marker)
-            + ' > "$HOME/.config/persistence-acceptance/setting"; '
+            + ' > "$HOME/.config/persistence-acceptance/setting" && '
             "printf %s " + shlex.quote(marker) + " > /workspace/saved-acceptance.txt"
         )
         await desktop.perform(TypeText(text=command))
         await desktop.perform(Key(keys="Return"))
-        await asyncio.sleep(0.4)
-        assert (await workspace.run(["cat", "/workspace/saved-acceptance.txt"])).stdout == marker
+        await require_desktop_files(workspace, marker, phase="before idle")
+        self.report["desktop_initial_files_confirmed"] = True
         with closing(docker.from_env()) as client:
             old = client.containers.get("sandboxd-" + sid)
             old_id = old.id
@@ -490,16 +545,8 @@ class Acceptance:
             assert client.containers.get("sandboxd-" + sid).id != old_id
         fresh = Workspace(capability.backend(WorkspaceRef(provider="sandboxd", id=sid)))
         restored = await open_sandbox_desktop(fresh, width=1024, height=768)
-        result = await fresh.run(
-            [
-                "sh",
-                "-c",
-                'cat "$HOME/saved-acceptance.txt"; '
-                'cat "$HOME/.config/persistence-acceptance/setting"; '
-                "cat /workspace/saved-acceptance.txt",
-            ]
-        )
-        assert result.stdout == marker * 3
+        await require_desktop_files(fresh, marker, phase="after resume")
+        self.report["desktop_resumed_files_confirmed"] = True
         await restored.aclose()
         self.checks.append(
             "Desktop HOME saved file, ~/.config setting and /workspace file survive idle and "
