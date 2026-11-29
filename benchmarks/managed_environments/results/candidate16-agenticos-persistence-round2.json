@@ -1,0 +1,251 @@
+{
+  "status": "passed",
+  "scope": "Existing private AgenticOS preview; exact conversation a55768d9-f4eb-4213-8623-72a3592c938b only",
+  "browser": {
+    "cycle1_before": {
+      "source": "Root observed real app live Browser screenshot after UI login/theme selection",
+      "authenticated": true,
+      "persistent_cookie": true,
+      "session_cookie": true,
+      "local_storage": true,
+      "indexed_db": true,
+      "saved_theme": "dark",
+      "http_only_cookies_hidden": true,
+      "ui_actions_by_adapter": 0,
+      "fixture_transport": "exact existing target Fetch relay to real HTTP loopback server; no proxy policy changes",
+      "real_accounts_used": false
+    },
+    "cycle1_suspend": {
+      "kind": "browser",
+      "environment_id": "10c0e7ac-32d1-41f1-9525-310add8965b9",
+      "session_id": "browser-0bcb6054d89245379350dd1aff2f49a0",
+      "before": "running",
+      "after": "exited",
+      "elapsed_seconds": 2.2083883750019595,
+      "purged": false,
+      "model_calls": 0,
+      "encrypted_profile_bytes": 43632673
+    },
+    "cycle1_native_resume": {
+      "app_environment_id": "67694ba5-ef32-4637-97df-f445b42e34a4",
+      "native_environment_id": "browser-0bcb6054d89245379350dd1aff2f49a0:browser",
+      "state": "ready",
+      "persistent": true,
+      "profile_restored": true,
+      "generation": "profile-1ebae258b2484a55b0644c41bac3b530",
+      "readonly": true
+    },
+    "cycle1_after": {
+      "source": "Root observed actual app liveBrowser screenshot after explicitreopen and reload; no login click",
+      "authenticated": true,
+      "persistent_cookie": true,
+      "session_cookie": true,
+      "local_storage": true,
+      "indexed_db": true,
+      "saved_theme": "dark",
+      "http_only_cookies_hidden": true,
+      "ui_actions_by_adapter": 0
+    },
+    "cycle2_before": {
+      "source": "Root clicked Logout in actual app liveBrowser and observed screenshot beforeclosingworkspace",
+      "authenticated": false,
+      "persistent_cookie": false,
+      "session_cookie": false,
+      "local_storage": true,
+      "indexed_db": true,
+      "saved_theme": "dark",
+      "ui_actions_by_adapter": 0
+    },
+    "cycle2_suspend": {
+      "kind": "browser",
+      "environment_id": "67694ba5-ef32-4637-97df-f445b42e34a4",
+      "session_id": "browser-0bcb6054d89245379350dd1aff2f49a0",
+      "before": "running",
+      "after": "exited",
+      "elapsed_seconds": 0.929463249980472,
+      "purged": false,
+      "model_calls": 0,
+      "encrypted_profile_bytes": 33894433
+    },
+    "cycle2_native_resume": {
+      "app_environment_id": "a404b20b-ca50-400f-b905-99dd01248d00",
+      "native_environment_id": "browser-0bcb6054d89245379350dd1aff2f49a0:browser",
+      "state": "ready",
+      "persistent": true,
+      "profile_restored": true,
+      "generation": "profile-e244217dd59b4905a09b0d11c902ab25",
+      "readonly": true
+    },
+    "cycle2_after": {
+      "source": "Root observed actual app liveBrowser screenshot after second explicit reopen+reload; no login click",
+      "authenticated": false,
+      "persistent_cookie": false,
+      "session_cookie": false,
+      "local_storage": true,
+      "indexed_db": true,
+      "saved_theme": "dark",
+      "http_only_cookies_hidden": true,
+      "ui_actions_by_adapter": 0
+    },
+    "login_and_logout_persisted": true,
+    "storage_and_theme_persisted_both_cycles": true,
+    "real_account_credentials_used": false
+  },
+  "desktop": {
+    "before": {
+      "files": {
+        "/root/persistence-round2.txt": {
+          "bytes": 24,
+          "sha256": "b3e8aa8365cf95b8b75cefc7d512a3b27d5c91af662b042e5eaad1fdca427a51",
+          "matches_expected": true
+        },
+        "/root/persistence-ui-proof.txt": {
+          "bytes": 46,
+          "sha256": "8384a1bdf23806359c94f39f3d019fc3c168a00e8b7879e780c504f2c096bec9",
+          "matches_expected": true
+        }
+      },
+      "settings": {
+        "xsettings.xml": {
+          "bytes": 1852,
+          "sha256": "a530d3789d677b4140a2e9a2257f7d7181b9bbce45f3f1246a198d0610f9ff16",
+          "semantic_sha256": "b828ebc1c9a7ba152b90cebae07db961aa19208e3e52b427a6386c514be5053a",
+          "DoubleClickTime": "450"
+        },
+        "xfwm4.xml": {
+          "bytes": 5436,
+          "sha256": "650ee63a49576153447c3ca108ae663b87a9e48583871e2f0a7d0a9ac69c2517",
+          "semantic_sha256": "792af08391c7715f55307029160dbdcd2aa9db8cb6b49bf518f4b91e8048fb13"
+        }
+      },
+      "container_id": "6acf6e8499004b2b81ba37382659da36e61249fe2c401155887211dccaab7348",
+      "container_name": "sandboxd-xc-1cd36ac3-e1b57de5-68693d-a55768d9f4eb4213862372a3592c938b",
+      "readonly": true
+    },
+    "after": {
+      "files": {
+        "/root/persistence-round2.txt": {
+          "bytes": 24,
+          "sha256": "b3e8aa8365cf95b8b75cefc7d512a3b27d5c91af662b042e5eaad1fdca427a51",
+          "matches_expected": true
+        },
+        "/root/persistence-ui-proof.txt": {
+          "bytes": 46,
+          "sha256": "8384a1bdf23806359c94f39f3d019fc3c168a00e8b7879e780c504f2c096bec9",
+          "matches_expected": true
+        }
+      },
+      "settings": {
+        "xsettings.xml": {
+          "bytes": 1852,
+          "sha256": "a530d3789d677b4140a2e9a2257f7d7181b9bbce45f3f1246a198d0610f9ff16",
+          "semantic_sha256": "b828ebc1c9a7ba152b90cebae07db961aa19208e3e52b427a6386c514be5053a",
+          "DoubleClickTime": "450"
+        },
+        "xfwm4.xml": {
+          "bytes": 5436,
+          "sha256": "650ee63a49576153447c3ca108ae663b87a9e48583871e2f0a7d0a9ac69c2517",
+          "semantic_sha256": "792af08391c7715f55307029160dbdcd2aa9db8cb6b49bf518f4b91e8048fb13"
+        }
+      },
+      "container_id": "6acf6e8499004b2b81ba37382659da36e61249fe2c401155887211dccaab7348",
+      "container_name": "sandboxd-xc-1cd36ac3-e1b57de5-68693d-a55768d9f4eb4213862372a3592c938b",
+      "readonly": true
+    },
+    "all_file_bytes_and_settings_hashes_identical": true,
+    "DoubleClickTime": "450",
+    "files_written_by": "Codex using actual app Computer use GUI terminal; verification helper only reads",
+    "suspend_cycle1": {
+      "kind": "desktop",
+      "environment_id": "69494d3d-fa6f-4a6b-822f-68d6febcfa09",
+      "session_id": "xc-1cd36ac3-e1b57de5-68693d-a55768d9f4eb4213862372a3592c938b",
+      "before": "running",
+      "after": "exited",
+      "elapsed_seconds": 0.18599945900496095,
+      "purged": false,
+      "model_calls": 0
+    },
+    "actual_model_gui_read_after_resume": true,
+    "suspend_cycle2": {
+      "kind": "desktop",
+      "environment_id": "343cb5fc-1826-480b-81ae-b587fafa8020",
+      "session_id": "xc-1cd36ac3-e1b57de5-68693d-a55768d9f4eb4213862372a3592c938b",
+      "before": "running",
+      "after": "exited",
+      "elapsed_seconds": 0.45440366701222956,
+      "purged": false,
+      "model_calls": 0
+    },
+    "after_second_resume": {
+      "files": {
+        "/root/persistence-round2.txt": {
+          "bytes": 24,
+          "sha256": "b3e8aa8365cf95b8b75cefc7d512a3b27d5c91af662b042e5eaad1fdca427a51",
+          "matches_expected": true
+        },
+        "/root/persistence-ui-proof.txt": {
+          "bytes": 46,
+          "sha256": "8384a1bdf23806359c94f39f3d019fc3c168a00e8b7879e780c504f2c096bec9",
+          "matches_expected": true
+        }
+      },
+      "settings": {
+        "xsettings.xml": {
+          "bytes": 1852,
+          "sha256": "a530d3789d677b4140a2e9a2257f7d7181b9bbce45f3f1246a198d0610f9ff16",
+          "semantic_sha256": "b828ebc1c9a7ba152b90cebae07db961aa19208e3e52b427a6386c514be5053a",
+          "DoubleClickTime": "450"
+        },
+        "xfwm4.xml": {
+          "bytes": 5436,
+          "sha256": "650ee63a49576153447c3ca108ae663b87a9e48583871e2f0a7d0a9ac69c2517",
+          "semantic_sha256": "792af08391c7715f55307029160dbdcd2aa9db8cb6b49bf518f4b91e8048fb13"
+        }
+      },
+      "container_id": "6acf6e8499004b2b81ba37382659da36e61249fe2c401155887211dccaab7348",
+      "container_name": "sandboxd-xc-1cd36ac3-e1b57de5-68693d-a55768d9f4eb4213862372a3592c938b",
+      "readonly": true
+    }
+  },
+  "method": {
+    "ui_actions": "Root operated actual AgenticOS live Browser UI; synthetic Login/theme/Logout actions only in rendered fixture. Root observed real before/after screenshots; image files not exported.",
+    "transport": "CDP Fetch attached only exact existing fixture target, four exact loopback HTTP endpoints forwarded to real Python HTTP server inside exact Browser container. Set-Cookie and request cookies preserved. Adapter performed zero UI actions or profile writes.",
+    "container_stop": "Explicit native sandboxd Browser.suspend() and Desktop DELETE session purge=false; actual exited state checked. No wait for full app idle scheduler in this round.",
+    "resumption": "Root explicitly reopened environments through app UI; native inspect persistent/profile_restored true both Browser resumes."
+  },
+  "limits": [
+    "Disposable loopback HTTP fixture uses HttpOnly persistent and session cookies; this round does not prove real third-party identity provider expiry/revocation or HTTPS Secure-cookie handling. Earlier SDK HTTPS acceptance is separate evidence.",
+    "Two Browser cycles and one Desktop cycle in one local deployment; timings are observations, not latency distributions or production capacity estimates.",
+    "Both Docker container IDs were reused after confirmed stopped process state. This round proves stop/restart preservation, not container deletion/replacement; earlier replacement acceptance is separate.",
+    "Saved Desktop HOME files/settings only. RAM, unsaved documents and restoration of running windows are not promised.",
+    "Initial fixture direct loopback navigation was correctly blocked by unchanged Squid policy; private exact-origin transport fixture was added without changing proxy ACL, certificates or Chromium flags.",
+    "First fixture adapter intercepted unsupported favicon request and logged a private harness error; narrowed to four exact endpoints for resumed cycles. No product code failure inferred from that instrumentation error."
+  ],
+  "purged": false,
+  "release_performed": false,
+  "product_sources_changed_by_this_agent": false,
+  "wheel_sha256": "72b576174fa79060f7853da9d9b0ba1a5cfe2f7e194a0eb3627a0408263624c6",
+  "runtime_source_commit": "c2d3a9e4f612f439b2343fbc2b1b79bac48253b9",
+  "app_backend_commit": "412b79c0822303cb481390b5fd56a46b4be9a64b",
+  "reviews": {
+    "persistence": "No confirmed new durability defect; 94 focused SDK tests passed on Python 3.12.",
+    "ui_regression": "Testing found missing reopen after terminal live stream with cached ready admission. Fix and deferred-scope continuation regression independently reviewed; 82 focused frontend tests passed. Final app UI verification recorded separately."
+  },
+  "ui_reopen_regression_acceptance": {
+    "status": "passed",
+    "kind": "desktop",
+    "sequence": [
+      "Live Desktop observed in final production build",
+      "Workspace closed; cached ready admission retained",
+      "Exact native session stopped and confirmed exited",
+      "Workspace reopened without page reload or Check availability",
+      "Open new environment immediately visible after terminal live stream",
+      "Single explicit Open click retired stale admission and provisioned anew",
+      "Live Desktop observed again; both files and both settings XML hashes still identical"
+    ],
+    "automatic_start_on_passive_render": false,
+    "frontend_source_sha256": "09eefde76b5fcf9c542312937530af3f7b300670587814762f697123944d5b6f",
+    "build": "production build and TypeScript passed",
+    "review": "Independent reviewer confirmed asynchronous scope/identity fence after End; 82 frontend tests passed."
+  }
+}
