@@ -43,7 +43,9 @@ def server_context(tmp_path: Path) -> tuple[ssl.SSLContext, Path]:
 
 
 def client_context(certificate: Path) -> ssl.SSLContext:
-    return ssl.create_default_context(cafile=certificate)
+    context = ssl.create_default_context(cafile=certificate)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
 
 
 def serve(context: ssl.SSLContext, connection: socket.socket) -> str | None:
