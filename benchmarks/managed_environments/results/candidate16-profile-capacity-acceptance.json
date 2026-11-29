@@ -1,0 +1,132 @@
+{
+  "status": "passed",
+  "source_commit": "c2d3a9e4f612f439b2343fbc2b1b79bac48253b9",
+  "wheel_sha256": "72b576174fa79060f7853da9d9b0ba1a5cfe2f7e194a0eb3627a0408263624c6",
+  "python": "3.15.0",
+  "scope": "Targeted real preview capacity checkpoint/restore; prior candidate14 full persistence and candidate15 cleanup receipts retained unchanged",
+  "archive_comparison": {
+    "before_candidate15_bytes": 57896993,
+    "after_candidate16_bytes": 29552673,
+    "reduction_bytes": 28344320,
+    "reduction_percent": 48.96,
+    "limit_bytes": 67108864
+  },
+  "synthetic_https_state": {
+    "cookies_present": 2,
+    "persistent_and_session_cookie_present": true,
+    "local_storage_present": true,
+    "committed_indexeddb_present": true,
+    "semantic_sha256": "065436d55f7ca3f306edcfbbcb0e68f4feb1af7f29c0f21db94e2dfcc4e4d535",
+    "semantic_state_preserved": true
+  },
+  "restore_rounds": 2,
+  "first_restore_old_archive_on16": true,
+  "second_restore_reduced16_archive": true,
+  "both_environments_delivered_live_frames": true,
+  "original_gui_created_desktop_file_sha256_preserved": true,
+  "runtime_process_scope": {
+    "sandboxd_restarted_and_loaded16": true,
+    "api_restarted": true,
+    "worker_restarted_after_resume_to_restore_normal_manual_pools_and_load16": true,
+    "worker_scheduler_enabled": false,
+    "frontend_touched": false,
+    "api_loaded16": true
+  },
+  "new_sandboxd_log": {
+    "finalizer_warnings": 0,
+    "tracebacks": 0
+  },
+  "profile_component_bytes_after_restore": {
+    "total_logical_file_bytes": 29569832,
+    "files_counted": 357,
+    "truncated": false,
+    "top_level_standard_component_bytes": {
+      "other_root_components": 13633732,
+      "component_crx_cache": 13,
+      "hyphen-data": 1769902,
+      "extensions_crx_cache": 13,
+      "Subresource Filter": 437022,
+      "SafetyTips": 180303,
+      "SSLErrorAssistant": 4657,
+      "OptimizationHints": 569808,
+      "FileTypePolicies": 9599,
+      "Default": 3159878,
+      "CertificateRevocation": 9804905
+    },
+    "default_standard_component_bytes": {
+      "other_default_components": 1122050,
+      "GPUCache": 557424,
+      "Code Cache": 626,
+      "Cache": 109300,
+      "shared_proto_db": 44111,
+      "WebStorage": 53784,
+      "Site Characteristics Database": 1427,
+      "Sessions": 151141,
+      "Session Storage": 908,
+      "Segmentation Platform": 0,
+      "Local Storage": 2115,
+      "IndexedDB": 2144,
+      "DawnWebGPUCache": 557424,
+      "DawnGraphiteCache": 557424
+    },
+    "private_filenames_or_contents_included": false
+  },
+  "model_calls": 0,
+  "new_container_names": 0,
+  "purged": false,
+  "limits": [
+    "64MiB archive bound unchanged; reduction is measured for this one actual profile, not a capacity guarantee",
+    "Synthetic HTTPS response supplied with CDP Fetch, no external origin or model request",
+    "Cookie values, site storage values, private filenames and credentials omitted",
+    "Only top-level component_crx_cache excluded by candidate16; full-profile persistence remains",
+    "No full acceptance suite rerun for one archive exclusion; scoped export regression tests and prior receipts cover broader behavior"
+  ],
+  "manual_worker_restore": {
+    "prestart_metadata_checked": true,
+    "unknown_external_jobs": 0,
+    "only_owned_environment_cleanup_and_maintenance_queued": true
+  },
+  "final_preview_api_verification": {
+    "status": "passed_after_preview_configuration_fix",
+    "cause": "Private Browser runtime override of256 PIDs exhausted; SDK default512 was already correct",
+    "initial_failure": {
+      "error_type": "builtins.ConnectionError",
+      "native_request": "Target.getTargetInfo / Target.getTargets",
+      "api_websocket_close_code": 1013,
+      "pid_current": 257,
+      "pid_limit": 256,
+      "pid_rejection_hits_observed": 86,
+      "oom_kills": 0
+    },
+    "fix_scope": "Exact own Browser container and private startup helper only; no SDK/application source change",
+    "after": {
+      "pid_limit": 512,
+      "pid_current": 255,
+      "pid_rejections_during_sustained_test_before": 89,
+      "pid_rejections_during_sustained_test_after": 89,
+      "new_rejection_hits_in_measured_interval": 0,
+      "cpu_count": 1,
+      "memory_bytes": 1073741824,
+      "oom_kills": 0
+    },
+    "historical_counter_note": "The counter rose86 to89 before the measured post-fix interval; the final interval89 to89 is the verified zero-increment claim.",
+    "actual_api_websocket": {
+      "http_metadata_status": 200,
+      "live_browser_frames": 6,
+      "duration_seconds": 17.549181125010364,
+      "resize_commands": 5,
+      "server_close_or_error": false
+    },
+    "sealed_db_binding_checks": {
+      "scoped_credential_authorized": true,
+      "all_contexts_exist": true,
+      "all_targets_exist": true
+    },
+    "own_synthetic_fixture_targets_closed": 1,
+    "other_unknown_and_example_wiki_targets_preserved": true,
+    "api_restarted_to16_before_pid_cause_confirmation": true,
+    "api_restart_alone_fixed_problem": false,
+    "no_model_calls": true,
+    "no_profile_purge": true
+  }
+}

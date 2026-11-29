@@ -1,0 +1,335 @@
+{
+  "status": "passed",
+  "scope": "Same current AgenticOS Desktop, final16server, old03 vs final16nativecaptureclients interleaved25samples\u00d74intervals",
+  "method": {
+    "order": [
+      "old03-first",
+      "new16-first",
+      "old03-repeat",
+      "new16-repeat"
+    ],
+    "samples_per_interval": 25,
+    "warmup_per_interval": 1,
+    "same_python": "3.12.9",
+    "same_dependencies": {
+      "httpx": "0.29.0",
+      "pydantic-ai-slim": "2.77.0",
+      "anyio": "4.16.0"
+    },
+    "same_container": true,
+    "same_display_dimensions": [
+      1280,
+      800
+    ],
+    "frame_bytes_range": [
+      50836,
+      50849
+    ],
+    "http": "pooled samehttpxversion, freshclientprocessperinterval",
+    "final16_installed": "uv pip install --target --no-deps localwheel; no source import/no dependency upgrade",
+    "model_calls": 0,
+    "new_containers": 0,
+    "input": false,
+    "lifecycle": "attach only, never start/end/suspend/delete"
+  },
+  "wheel_sha256": {
+    "old03": "fd74920ab328b753ea1ceb9988166da82220d7648f07460f1d0ff837e8679d54",
+    "final16": "72b576174fa79060f7853da9d9b0ba1a5cfe2f7e194a0eb3627a0408263624c6"
+  },
+  "intervals": [
+    {
+      "label": "old03-first",
+      "status": "passed",
+      "n": 25,
+      "warmup": 1,
+      "median_ms": 270.44629195006564,
+      "p95_ms": 418.3569249813441,
+      "min_ms": 216.8883330305107,
+      "max_ms": 492.37374996300787,
+      "samples_ms": [
+        302.854000008665,
+        266.9152090093121,
+        265.72437497088686,
+        279.3795000179671,
+        292.83733398187906,
+        291.26970801735297,
+        264.38633300131187,
+        267.1088749775663,
+        216.8883330305107,
+        238.60179196344689,
+        255.6521249935031,
+        279.4279999798164,
+        254.74991701776162,
+        308.4356249892153,
+        284.3278749496676,
+        283.6962500005029,
+        445.8372499793768,
+        492.37374996300787,
+        304.7421670053154,
+        278.135749977082,
+        267.697750008665,
+        256.4974580309354,
+        270.44629195006564,
+        224.45787501055747,
+        256.0135420062579
+      ],
+      "image_bytes_min": 50836,
+      "image_bytes_max": 50849,
+      "dimensions": [
+        [
+          1280,
+          800
+        ]
+      ],
+      "requests": 175,
+      "rpc_per_capture": 7.0,
+      "request_paths": {
+        "POST /sessions/<same-own-session>/run": 125,
+        "POST /sessions/<same-own-session>/files/read": 25,
+        "POST /sessions/<same-own-session>/files/remove": 25
+      },
+      "capture_module_sha256": "fd76dd4e03ef87c2a90a4334c14c704fd27dc63c5ee07255f3f4642f713ba2f5",
+      "module_installed_site_packages": true,
+      "model_calls": 0,
+      "new_containers": 0,
+      "input_or_navigation": false,
+      "lifecycle_notes": "Attach-only to exact existing workspace; no environmentstart/suspend/end/delete; adaptersdetachafter"
+    },
+    {
+      "label": "new16-first",
+      "status": "passed",
+      "n": 25,
+      "warmup": 1,
+      "median_ms": 104.1950830258429,
+      "p95_ms": 135.44069996569303,
+      "min_ms": 85.12562501709908,
+      "max_ms": 144.95574997272342,
+      "samples_ms": [
+        144.95574997272342,
+        123.31274995813146,
+        121.33379199076444,
+        138.18924996303394,
+        119.45704102981836,
+        107.3887079837732,
+        108.98495797300711,
+        109.49958296259865,
+        103.11587498290464,
+        104.33683299925178,
+        105.68733303807676,
+        101.92129202187061,
+        95.1599589898251,
+        91.14133298862725,
+        124.4464999763295,
+        110.4328750516288,
+        85.12562501709908,
+        104.1950830258429,
+        97.06304199062288,
+        91.17800003150478,
+        101.59254202153534,
+        98.98633300326765,
+        102.48404101002961,
+        102.60241595096886,
+        101.03754099691287
+      ],
+      "image_bytes_min": 50849,
+      "image_bytes_max": 50849,
+      "dimensions": [
+        [
+          1280,
+          800
+        ]
+      ],
+      "requests": 25,
+      "rpc_per_capture": 1.0,
+      "request_paths": {
+        "POST /sessions/<same-own-session>/run": 25
+      },
+      "capture_module_sha256": "9356555d7f4dc94fdab001a0272a781a229003b709b9882d109f7ae68282777d",
+      "module_installed_wheel": true,
+      "python": "3.12.9",
+      "dependencies": {
+        "httpx": "0.29.0",
+        "pydantic-ai-slim": "2.77.0",
+        "anyio": "4.16.0"
+      },
+      "model_calls": 0,
+      "new_containers": 0,
+      "input_or_navigation": false,
+      "lifecycle_notes": "Attach-only to exact existing workspace; no environmentstart/suspend/end/delete; adaptersdetachafter"
+    },
+    {
+      "label": "old03-repeat",
+      "status": "passed",
+      "n": 25,
+      "warmup": 1,
+      "median_ms": 300.79970898805186,
+      "p95_ms": 436.00883302278805,
+      "min_ms": 220.0726250302978,
+      "max_ms": 526.9327919813804,
+      "samples_ms": [
+        316.587166977115,
+        390.3888330096379,
+        526.9327919813804,
+        341.91258397186175,
+        403.6583330016583,
+        287.17483300715685,
+        311.3816669792868,
+        300.79970898805186,
+        251.10699998913333,
+        255.85975003195927,
+        246.56775000039488,
+        294.4767500157468,
+        250.81641698488966,
+        290.9217500127852,
+        243.1754579884,
+        284.70716701122,
+        220.0726250302978,
+        307.77204199694097,
+        356.6534579731524,
+        297.8605419630185,
+        444.09645802807063,
+        391.0277499817312,
+        313.502624980174,
+        270.95916704274714,
+        343.6597919790074
+      ],
+      "image_bytes_min": 50849,
+      "image_bytes_max": 50849,
+      "dimensions": [
+        [
+          1280,
+          800
+        ]
+      ],
+      "requests": 175,
+      "rpc_per_capture": 7.0,
+      "request_paths": {
+        "POST /sessions/<same-own-session>/run": 125,
+        "POST /sessions/<same-own-session>/files/read": 25,
+        "POST /sessions/<same-own-session>/files/remove": 25
+      },
+      "capture_module_sha256": "fd76dd4e03ef87c2a90a4334c14c704fd27dc63c5ee07255f3f4642f713ba2f5",
+      "module_installed_wheel": true,
+      "python": "3.12.9",
+      "dependencies": {
+        "httpx": "0.29.0",
+        "pydantic-ai-slim": "2.77.0",
+        "anyio": "4.16.0"
+      },
+      "model_calls": 0,
+      "new_containers": 0,
+      "input_or_navigation": false,
+      "lifecycle_notes": "Attach-only to exact existing workspace; no environmentstart/suspend/end/delete; adaptersdetachafter"
+    },
+    {
+      "label": "new16-repeat",
+      "status": "passed",
+      "n": 25,
+      "warmup": 1,
+      "median_ms": 162.24687499925494,
+      "p95_ms": 641.3381083984851,
+      "min_ms": 81.51833299780264,
+      "max_ms": 808.2642089575529,
+      "samples_ms": [
+        81.51833299780264,
+        138.34379200125113,
+        152.59591699577868,
+        174.25862501841038,
+        162.24687499925494,
+        138.72141600586474,
+        128.91174998367205,
+        112.2563750250265,
+        129.94687497848645,
+        131.4896249677986,
+        226.06733301654458,
+        181.22341600246727,
+        118.22183401091024,
+        143.2560840039514,
+        157.1301660151221,
+        697.4997500074096,
+        297.0029580174014,
+        152.09095797035843,
+        220.76900000683963,
+        281.8980420124717,
+        416.69154196279123,
+        808.2642089575529,
+        179.62170799728483,
+        212.84312498755753,
+        335.562749998644
+      ],
+      "image_bytes_min": 50849,
+      "image_bytes_max": 50849,
+      "dimensions": [
+        [
+          1280,
+          800
+        ]
+      ],
+      "requests": 25,
+      "rpc_per_capture": 1.0,
+      "request_paths": {
+        "POST /sessions/<same-own-session>/run": 25
+      },
+      "capture_module_sha256": "9356555d7f4dc94fdab001a0272a781a229003b709b9882d109f7ae68282777d",
+      "module_installed_wheel": true,
+      "python": "3.12.9",
+      "dependencies": {
+        "httpx": "0.29.0",
+        "pydantic-ai-slim": "2.77.0",
+        "anyio": "4.16.0"
+      },
+      "model_calls": 0,
+      "new_containers": 0,
+      "input_or_navigation": false,
+      "lifecycle_notes": "Attach-only to exact existing workspace; no environmentstart/suspend/end/delete; adaptersdetachafter"
+    }
+  ],
+  "paired_differences": [
+    {
+      "old": "old03-first",
+      "new": "new16-first",
+      "median_reduction_percent": 61.47291121111723,
+      "median_speedup": 2.5955763371577563,
+      "p95_reduction_percent": 67.62556279623368
+    },
+    {
+      "old": "old03-repeat",
+      "new": "new16-repeat",
+      "median_reduction_percent": 46.06149203232787,
+      "median_speedup": 1.8539630362029047,
+      "p95_reduction_percent": -47.09291643294886
+    }
+  ],
+  "combined_50_sample_descriptive": {
+    "old03": {
+      "n": 50,
+      "median_ms": 284.5175209804438,
+      "p95_ms": 445.053893601289,
+      "min_ms": 216.8883330305107,
+      "max_ms": 526.9327919813804
+    },
+    "final16": {
+      "n": 50,
+      "median_ms": 123.87962496723048,
+      "p95_ms": 380.18358557892475,
+      "min_ms": 81.51833299780264,
+      "max_ms": 808.2642089575529
+    },
+    "median_reduction_percent": 56.459755258536326,
+    "median_speedup": 2.2967257210837246,
+    "p95_reduction_percent": 14.575832040799918
+  },
+  "requests_per_capture": {
+    "old03": 7,
+    "final16": 1
+  },
+  "limitations": [
+    "Shared active developer laptop, no hostload isolation; drift visible between intervals",
+    "Final16repeat p95 worse than oldrepeat despite lower median; do not claim uniform tail improvement",
+    "Terminal content unchanged bytest; clock/cursor can change small PNGbytes",
+    "No appauthorization/fit/JPEG/WebSocket/model latency in directSDK A/B; actualapp nativecapture separate258msmedian",
+    "Earlier controlledfixture was1024\u00d7768~20KB; do not combine itsdistributions with these1280\u00d7800~50KBones",
+    "Initial attach probe without exactorgtenant received409 and producednoscreenshot; correctedscope,no runtime mutation",
+    "Only successful100timedsamples in reporteddistributions"
+  ]
+}

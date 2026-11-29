@@ -2481,8 +2481,18 @@ class TestPrewarming:
 class TestUsageSamplingScales:
     """One stats call costs over a second, so N of them cannot be sequential."""
 
-    async def test_samples_are_taken_concurrently(self):
-        """Sequentially, a dashboard poll took a second per session."""
+    async def test_samples_are_taken_concurrently(self, monkeypatch: pytest.MonkeyPatch):
+        """Every sample must start before any sample can finish."""
+        samples_started = threading.Barrier(6, timeout=10)
+        original_sample = FakeSandbox.resource_usage
+
+        def sample_after_all_started(sandbox: FakeSandbox) -> SandboxUsage | None:
+            # A sequential implementation breaks the barrier; runner load does
+            # not determine whether the six samples overlap.
+            samples_started.wait()
+            return original_sample(sandbox)
+
+        monkeypatch.setattr(FakeSandbox, "resource_usage", sample_after_all_started)
         harness = Harness()
         with harness.client() as client:
             for index in range(6):
@@ -2490,17 +2500,12 @@ class TestUsageSamplingScales:
 
             for sandbox in harness.built.values():
                 sandbox.usage = SandboxUsage(memory_bytes=1024)
-                sandbox.sample_delay = 0.05
 
             service = harness.app.state.service
-            started = time.monotonic()
             listing = await service.listing(usage=True)
-            elapsed = time.monotonic() - started
 
         assert len(listing.sessions) == 6
-        # Six 50 ms samples: concurrent finishes well inside the 300 ms a
-        # sequential pass would need.
-        assert elapsed < 0.2
+        assert all(sandbox.usage_calls == 1 for sandbox in harness.built.values())
 
     async def test_a_sample_is_reused_within_the_cache_window(self):
         harness = Harness()
