@@ -225,7 +225,7 @@ async def test_finite_timeout_bounds_socket_close_and_allows_cleanup_retry() -> 
 
     socket = WaitingSocket()
     cdp = WebSocketCDP(socket, timeout=0.01)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(asyncio.TimeoutError):
         await cdp.aclose()
     assert not socket.closed
     socket.release_close.set()
