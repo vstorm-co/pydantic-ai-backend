@@ -274,6 +274,10 @@ context/target IDs are refused after a new generation starts. Wrong keys, corrup
 ciphertext, simultaneous starts, tenant/session isolation, ordinary End versus
 purge, storage-owner locking and Desktop HOME/config/workspace files are also
 checked. User/agent/conversation ownership mapping belongs to application tests.
+The Desktop setup waits for its visible terminal and shell PTY, then confirms the
+exact contents and successful read of every HOME, config and workspace file before
+waiting for idle. A missing initial write fails setup rather than being reported
+as data lost during retention. The same three files are checked after recreation.
 No cookie values, profile keys or raw profiles belong in the recorded receipts.
 
 The recorded findings preserve the failed experiments: candidate07 exposed Docker
