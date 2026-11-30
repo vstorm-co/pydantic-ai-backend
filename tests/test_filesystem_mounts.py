@@ -839,3 +839,36 @@ def test_live_mount_cannot_replace_the_agents_own_workspace(tmp_path, work_dir):
             filesystem_gateway_url="https://gateway",
             filesystem_export_image="trusted-export",
         )
+
+
+def test_operator_ca_reaches_only_exporter_and_changes_fence_retained_mount(broker):
+    mount, client, _ = broker
+    mount._ca_pem = "operator-public-certificates"
+    mount._ca_fingerprint = "first-ca"
+    prepare(mount)
+    assert client.containers.run.call_args.kwargs["environment"]["PROJECTFS_CA_CERTS"] == (
+        "operator-public-certificates"
+    )
+    record = mount._read("session-one")
+    assert record.ca_fingerprint == "first-ca"
+    mount._ca_fingerprint = "rotated-ca"
+    with pytest.raises(fs.FilesystemMountError, match="immutable"):
+        prepare(mount)
+    assert client.containers.run.call_count == 1
+    assert mount._read("session-one").ca_fingerprint == "first-ca"
+
+
+def test_environment_parses_operator_ca_path_without_loading_agent_environment(tmp_path):
+    from pydantic_ai_backends.remote.env import config_from_env
+
+    config = config_from_env(
+        {
+            "SANDBOXD_TOKEN": "service",
+            "SANDBOXD_PERSIST_CONTAINERS": "true",
+            "SANDBOXD_FILESYSTEM_GATEWAY_URL": "https://gateway",
+            "SANDBOXD_FILESYSTEM_EXPORT_IMAGE": "trusted-export",
+            "SANDBOXD_FILESYSTEM_CA_BUNDLE": "/operator/organization.pem",
+            "SANDBOXD_WORKSPACE_ROOT": str(tmp_path),
+        }
+    )
+    assert config.filesystem_ca_bundle == "/operator/organization.pem"

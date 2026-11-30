@@ -358,6 +358,14 @@ class RuntimePolicy(BaseModel):
     """Low-level runtime this one runs under, or `None` for the daemon's default."""
 
 
+class FilesystemReadiness(BaseModel):
+    """Read-only transport readiness; actual binding authority is checked at admission."""
+
+    configured: bool
+    gateway_transport_ready: bool
+    additional_ca: bool = False
+
+
 class ServicePolicy(BaseModel):
     """The ceilings and allowlist the service imposes on every sandbox.
 
@@ -417,6 +425,10 @@ class ServicePolicy(BaseModel):
     """Whether application-authorized live filesystems can be mounted on new sessions."""
     filesystem_mount_path: Literal["/project"] | None = None
     """Fixed mount location; absent on services without this opt-in feature."""
+    filesystem_readiness: bool = False
+    """The authenticated, effect-free gateway transport diagnostic is available."""
+    filesystem_additional_ca: bool = False
+    """Operator CA roots are added to public roots for the gateway and export helper."""
     native_files: bool = False
     """Whether a session's file operations are served off the host, not by its sandbox.
 
