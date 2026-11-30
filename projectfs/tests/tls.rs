@@ -125,8 +125,18 @@ fn malformed_trust_material_is_rejected_before_connecting() {
 
 #[test]
 fn oversized_ca_bundle_is_rejected_before_exporter_startup() {
-    let bundle = vec![b'x'; 65_537];
-    assert!(
-        Gateway::with_ca_pem("https://localhost/fs", "synthetic-token", Some(&bundle)).is_err()
-    );
+    let mut authority = CertificateParams::new(Vec::new()).unwrap();
+    authority.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    let key = KeyPair::generate().unwrap();
+    let pem = authority.self_signed(&key).unwrap().pem();
+    let mut bundle = String::new();
+    while bundle.len() <= 65_536 {
+        bundle.push_str(&pem);
+    }
+    assert!(Gateway::with_ca_pem(
+        "https://localhost/fs",
+        "synthetic-token",
+        Some(bundle.as_bytes())
+    )
+    .is_err());
 }
