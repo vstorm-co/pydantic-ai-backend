@@ -58,6 +58,11 @@ daytona = [
     # retain compatible 0.x releases until the adapter is migrated deliberately.
     "daytona>=0.220.0,<1",
 ]
+boxd = [
+    # 0.3.7 is the release `BoxdWorkspace` was written and live-tested against:
+    # `stream_exec` with `close_stdin`, and machine `networking.isolated`.
+    "boxd>=0.3.7,<0.4",
+]
 docker = [
     "docker>=7.0",
     "pypdf>=5.1.0",
@@ -146,8 +151,9 @@ markers = [
     "docker: marks tests as requiring Docker (deselect with '-m \"not docker\"')",
     "kubernetes: requires a running kind/k3d cluster (deselect with '-m \"not kubernetes\"')",
     "daytona: creates sandboxes on a Daytona account (deselect with '-m \"not daytona\"')",
+    "boxd: creates machines on a boxd account (deselect with '-m \"not boxd\"')",
 ]
-addopts = "-m 'not docker and not kubernetes and not daytona'"
+addopts = "-m 'not docker and not kubernetes and not daytona and not boxd'"
 
 # Coverage configuration
 [tool.coverage.run]
