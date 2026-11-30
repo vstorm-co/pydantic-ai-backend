@@ -24,9 +24,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         tokio::time::timeout(Duration::from_secs(2), healthcheck(port)).await??;
         return Ok(());
     }
-    let gateway = Gateway::new(
+    let additional_ca = env::var("PROJECTFS_CA_CERTS").ok();
+    let gateway = Gateway::with_ca_pem(
         &env::var("PROJECTFS_RPC_URL")?,
         &env::var("PROJECTFS_TOKEN")?,
+        additional_ca.as_deref().map(str::as_bytes),
     )?;
     let uid = env::var("PROJECTFS_UID")
         .unwrap_or_else(|_| "1000".into())

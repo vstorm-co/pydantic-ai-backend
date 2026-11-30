@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Operator-owned organizational CA bundles for live filesystem gateways extend
+  public roots in both sandboxd admission and the Rust exporter, preserving
+  hostname and expiry verification. CA changes fence retained mounts.
+- Authenticated, read-only filesystem transport readiness with additive policy
+  negotiation; diagnostics do not create sessions, bindings or leases.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

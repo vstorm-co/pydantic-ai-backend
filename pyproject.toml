@@ -70,6 +70,7 @@ remote = [
     "httpx>=0.28.0",
 ]
 server = [
+    "certifi",
     "cryptography>=50.0.2",
     "anyio>=4.1.0",
     "fastapi>=0.115.0",

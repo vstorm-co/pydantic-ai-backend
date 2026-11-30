@@ -18,6 +18,7 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
+from pydantic_ai_backends.remote._filesystem_tls import gateway_trust
 from pydantic_ai_backends.remote.wire import FilesystemBinding
 
 if TYPE_CHECKING:
@@ -49,6 +50,7 @@ class _Record(BaseModel):
     binding: FilesystemBinding = Field(repr=False)
     gateway_url: str
     image: str
+    ca_fingerprint: str | None = None
     exporter_epoch: tuple[str, str, int] | None = None
     exporter_ip: str | None = None
 
@@ -93,6 +95,7 @@ class FilesystemMountBroker:
         image: str,
         workspace_root: str,
         client: Callable[[], DockerClient],
+        ca_bundle: str | None = None,
     ) -> None:
         parsed = urlsplit(gateway_url)
         if (
@@ -108,6 +111,7 @@ class FilesystemMountBroker:
             raise ValueError("filesystem_export_image must not be empty")
         self.gateway_url = gateway_url.rstrip("/")
         self.image = image
+        self._tls, self._ca_pem, self._ca_fingerprint = gateway_trust(ca_bundle)
         self.root = Path(workspace_root) / STATE_DIRECTORY
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if self.root.is_symlink():
@@ -171,7 +175,9 @@ class FilesystemMountBroker:
 
     def _verify(self, record: _Record) -> None:
         try:
-            with httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client:
+            with httpx.Client(
+                timeout=10, follow_redirects=False, trust_env=False, verify=self._tls
+            ) as client:
                 response = client.get(
                     f"{self.gateway_url}/bindings/{record.binding.id}",
                     headers={"Authorization": f"Bearer {record.binding.token.get_secret_value()}"},
@@ -186,6 +192,27 @@ class FilesystemMountBroker:
             record.tenant,
         ):
             raise FilesystemMountError("The filesystem binding does not match this session")
+
+    def gateway_transport_ready(self) -> bool:
+        """Probe only the configured origin's transport, without a binding or Docker access.
+
+        A 401/403/404/405 still proves a verified transport. This is not an
+        authorization or mount test: prepare() verifies the actual binding.
+        """
+        try:
+            with (
+                httpx.Client(
+                    timeout=5, follow_redirects=False, trust_env=False, verify=self._tls
+                ) as client,
+                client.stream("GET", self.gateway_url) as response,
+            ):
+                return not response.is_redirect
+        except httpx.HTTPError:
+            return False
+
+    @property
+    def additional_ca(self) -> bool:
+        return self._ca_pem is not None
 
     def volume_for(self, session_name: str) -> str | None:
         with self._lock:
@@ -220,12 +247,14 @@ class FilesystemMountBroker:
                 binding=binding,
                 gateway_url=self.gateway_url,
                 image=self.image,
+                ca_fingerprint=self._ca_fingerprint,
             )
             if stored is not None:
                 if (
                     stored.gateway_url != self.gateway_url
                     or stored.uid != uid
                     or stored.image != self.image
+                    or stored.ca_fingerprint != self._ca_fingerprint
                     or stored.tenant != tenant
                     or stored.binding.id != binding.id
                     or not secrets.compare_digest(
@@ -326,6 +355,7 @@ class FilesystemMountBroker:
                     "PROJECTFS_TOKEN": record.binding.token.get_secret_value(),
                     "PROJECTFS_UID": str(record.uid),
                     "PROJECTFS_GID": str(record.uid),
+                    **({"PROJECTFS_CA_CERTS": self._ca_pem} if self._ca_pem is not None else {}),
                 },
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges:true"],
