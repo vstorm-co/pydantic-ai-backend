@@ -107,7 +107,7 @@ impl Gateway {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| "cannot initialize HTTP transport")?;
         if let Some(pem) = additional_ca_pem {
-            if pem.is_empty() || pem.len() > 262_144 || pem.windows(11).any(|w| w == b"PRIVATE KEY")
+            if pem.is_empty() || pem.len() > 65_536 || pem.windows(11).any(|w| w == b"PRIVATE KEY")
             {
                 return Err("invalid additional CA bundle");
             }

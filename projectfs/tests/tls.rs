@@ -122,3 +122,11 @@ fn malformed_trust_material_is_rejected_before_connecting() {
         );
     }
 }
+
+#[test]
+fn oversized_ca_bundle_is_rejected_before_exporter_startup() {
+    let bundle = vec![b'x'; 65_537];
+    assert!(
+        Gateway::with_ca_pem("https://localhost/fs", "synthetic-token", Some(&bundle)).is_err()
+    );
+}

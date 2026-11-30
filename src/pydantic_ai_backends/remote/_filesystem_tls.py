@@ -7,7 +7,9 @@ from pathlib import Path
 import certifi
 from cryptography import x509
 
-MAX_CA_BYTES = 262_144
+# Linux limits each execve environment string to 128 KiB. This leaves room
+# for the variable name and avoids admitting a bundle the exporter cannot receive.
+MAX_CA_BYTES = 65_536
 
 
 def gateway_trust(bundle: str | None) -> tuple[ssl.SSLContext | bool, str | None, str | None]:
@@ -31,6 +33,6 @@ def gateway_trust(bundle: str | None) -> tuple[ssl.SSLContext | bool, str | None
     except (OSError, ValueError, x509.ExtensionNotFound):
         raise ValueError(
             "filesystem_ca_bundle must name a readable PEM CA bundle without private keys "
-            "and no larger than 256 KiB"
+            "and no larger than 64 KiB"
         ) from None
     return context, pem, hashlib.sha256(raw).hexdigest()

@@ -1043,7 +1043,7 @@ PEM CA bundle **inside sandboxd**. Public Mozilla roots remain trusted. The same
 additional certificates are passed directly to the private exporter as
 `PROJECTFS_CA_CERTS`; the agent receives neither this setting nor the binding
 token. The file may contain CA certificates only, no private keys, and is limited
-to 256 KiB. Unreadable or malformed bundles refuse startup. Hostname and expiry
+to 64 KiB. Unreadable or malformed bundles refuse startup. Hostname and expiry
 verification remain enabled; redirects are never followed. Ambient
 `SSL_CERT_FILE` does not override this gateway-specific trust configuration.
 The API client reaching sandboxd has its own HTTPS trust configuration; this

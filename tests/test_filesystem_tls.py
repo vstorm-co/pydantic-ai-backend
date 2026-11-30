@@ -266,3 +266,14 @@ def test_server_leaf_certificate_cannot_be_configured_as_a_ca(tmp_path: Path) ->
     server_certificate(tmp_path, key, ca)
     with pytest.raises(ValueError, match="readable PEM CA bundle"):
         gateway_trust(str(tmp_path / "server.pem"))
+
+
+def test_bundle_larger_than_exec_safe_limit_is_refused_even_with_valid_certificates(
+    tmp_path: Path,
+) -> None:
+    _, ca = authority()
+    pem = ca.public_bytes(serialization.Encoding.PEM)
+    path = tmp_path / "oversized-ca.pem"
+    path.write_bytes(pem * (MAX_CA_BYTES // len(pem) + 1))
+    with pytest.raises(ValueError, match="64 KiB"):
+        gateway_trust(str(path))
