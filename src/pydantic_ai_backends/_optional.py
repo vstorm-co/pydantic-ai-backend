@@ -14,6 +14,7 @@ import importlib
 from typing import Any
 
 EXTRAS: dict[str, str] = {
+    "boxd": "boxd",
     "chardet": "docker",
     "docker": "docker",
     "pypdf": "docker",
