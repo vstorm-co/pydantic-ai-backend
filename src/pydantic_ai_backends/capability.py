@@ -218,22 +218,11 @@ class ConsoleCapability(AbstractCapability[Any]):
         return self._toolset
 
     def get_instructions(self) -> list[str | Callable[[RunContext[Any]], Awaitable[str | None]]]:
-        """Console tool usage instructions, then the commands the workspace provides.
-
-        A list since the commands are read per run: the second item is
-        :func:`~pydantic_ai_backends.toolsets.console.get_available_commands_prompt`
-        behind this capability's own checks. A subclass that wants the static
-        text alone calls `get_console_system_prompt(edit_format=...)`.
-        """
+        """Return the static tool instructions and a per-run command prompt."""
         return [get_console_system_prompt(edit_format=self.edit_format), self._available_commands]
 
     async def _available_commands(self, ctx: RunContext[Any]) -> str | None:
-        """Name the commands the run's workspace declares, when the model can run them.
-
-        Nothing is said when `execute` is not offered - by `include_execute` or
-        by the ruleset, decided exactly as `prepare_tools` decides it - since a
-        list of commands the model cannot run would only invite it to try.
-        """
+        """Describe workspace commands when this capability offers execute."""
         if not self.include_execute:
             return None
         if self._checker is not None and self._checker.check_sync("execute", "*") == "deny":

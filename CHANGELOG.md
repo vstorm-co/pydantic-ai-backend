@@ -9,35 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Runtimes tell the model what it can run (#152). `RuntimeConfig` gains three
-  fields, filled in for every built-in runtime and checked against each built
-  image by `pytest -m docker`:
-  - `tools`: commands the image provides, as a model types them (`rg`, `fd`,
-    `ps` rather than `ripgrep`, `fd-find`, `procps`).
-  - `missing_tools`: commands a model would expect that the image lacks, e.g.
-    `ps` and `gcc` on the slim Python images, `bash` on `deno` and `go`.
-  - `shell`: what `/bin/sh` is, a new `ShellType` literal
-    (`"bash" | "dash" | "busybox"`). Commands run under `/bin/sh -c`, which is
-    dash on the Debian-based runtimes even where bash is installed.
-
-  None of them is part of the image tag, so no image is rebuilt on upgrade or
-  when one is corrected.
-- `DeclaresCommands` protocol and `CommandDeclaration`: a workspace backend
-  that knows what its environment provides. `DockerWorkspaceBackend` implements
-  it from its runtime, and says nothing for a reattached container created from
-  a different image.
-- `ConsoleCapability` adds the declaration to its instructions, e.g.
-
-  ```text
-  Available commands: git, rg, ..., plus the standard shell utilities (grep, sed, ...).
-  Not installed: gcc, make, patch, unzip, wget.
-  Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
-  ```
-
-  Nothing is added on a read-only workspace or when `execute` is not offered.
-- `get_available_commands_prompt(workspace)` and `render_command_declaration()`,
-  for agents that assemble their own instructions instead of using
-  `ConsoleCapability`.
+- Built-in Docker runtimes declare `tools`, `missing_tools` and `shell` for
+  `ConsoleCapability` to include when the model can execute commands (#152).
+  Updating these fields leaves the image tag unchanged.
+- Custom backends can implement `DeclaresCommands` to return a `CommandDeclaration`.
+  Custom instructions can use `get_available_commands_prompt` or `render_command_declaration`.
 
 ### Changed
 

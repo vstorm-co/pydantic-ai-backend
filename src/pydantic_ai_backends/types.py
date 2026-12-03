@@ -146,21 +146,12 @@ class GrepMatch(TypedDict):
 
 
 ShellType = Literal["bash", "dash", "busybox"]
-"""What `/bin/sh` resolves to in an image, named by the binary it links to.
-
-`"dash"` on Debian and Ubuntu, `"busybox"` (its ash) on Alpine, `"bash"` where
-`/bin/sh` is bash itself, as on Fedora and RHEL.
-"""
+"""The binary behind `/bin/sh` (BusyBox provides ash)."""
 
 
 @dataclass(frozen=True)
 class CommandDeclaration:
-    """What a workspace's environment provides to run, as configured rather than probed.
-
-    Returned by :meth:`~pydantic_ai_backends.protocol.DeclaresCommands.command_declaration`
-    and rendered into the model's instructions by
-    :func:`~pydantic_ai_backends.toolsets.console.get_available_commands_prompt`.
-    """
+    """Commands and shell declared by a workspace backend."""
 
     commands: tuple[str, ...] = ()
     """Command names a model would type, e.g. `("git", "rg")`."""
@@ -172,10 +163,7 @@ class CommandDeclaration:
     """What `/bin/sh` is; `None` when unknown."""
 
     standard_utilities: bool = False
-    """Whether the standard shell utilities (`grep`, `sed`, ...) are there as well.
-
-    Said alongside `commands`, less any of them in `missing`.
-    """
+    """Include standard shell utilities alongside commands, excluding any listed in `missing`."""
 
 
 class RuntimeConfig(BaseModel):
@@ -217,37 +205,17 @@ class RuntimeConfig(BaseModel):
     """Packages to install (e.g., ["pandas", "numpy", "matplotlib"])."""
 
     tools: list[str] = []
-    """Commands the image provides, as a model would type them (e.g. `["git", "rg"]`).
+    """Commands on `PATH` as a model types them (`rg`, not `ripgrep`); installs nothing.
 
-    Not package names: Debian's `fd-find` and `procps` are `fd` and `ps` here.
-    Nothing installs from this list. It records what `image`, `setup_commands`
-    and `packages` put on `PATH`, so `ConsoleCapability` can tell the model what
-    it may run instead of leaving it to probe with `which`. The standard shell
-    utilities (`grep`, `sed`, `find`, ...) are assumed and need not be listed.
-
-    None of `tools`, `missing_tools` or `shell` is part of the image's identity:
-    correcting one does not rebuild it.
+    The standard shell utilities (`grep`, `sed`, ...) are assumed. Not part of
+    the image tag, like `missing_tools` and `shell`.
     """
 
     missing_tools: list[str] = []
-    """Commands a model would expect here that the image does not have (e.g. `["bash"]`).
-
-    Only the ones worth saying: an Alpine image has no `bash`, a slim one no
-    `ps` or `gcc`, and a model that is not told reaches for them anyway, then
-    spends a turn on the error. `ConsoleCapability` names them as not installed.
-
-    A runtime that declares `tools` is taken to have the standard shell
-    utilities too (`grep`, `sed`, `find`, ...); name any it lacks here.
-    """
+    """Commands a model would expect that the image lacks, standard utilities included."""
 
     shell: ShellType | None = None
-    """What `/bin/sh` is in the image: `"dash"`, `"busybox"` or `"bash"`.
-
-    Commands run under `/bin/sh -c`, which on Debian is dash even where bash is
-    installed. Most bash-isms then fail loudly (`[[: not found`), but some give
-    wrong output with no error - `{1..3}` stays literal and `echo -e` prints the
-    `-e` - so `ConsoleCapability` names the shell. `None` says nothing.
-    """
+    """What `/bin/sh` is; commands run under `/bin/sh -c`. `None` says nothing."""
 
     package_manager: Literal["pip", "npm", "apt", "cargo"] = "pip"
     """Package manager to use for installation."""

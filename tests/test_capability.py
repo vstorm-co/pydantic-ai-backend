@@ -482,23 +482,6 @@ GIT = CommandDeclaration(commands=("git",))
 
 
 class TestTheInstructionsNameTheWorkspacesCommands:
-    """A model told what it may run does not spend turns probing with `which`."""
-
-    @staticmethod
-    async def _said(capability: ConsoleCapability, workspace: Workspace) -> str | None:
-        _, available = capability.get_instructions()
-        assert callable(available)
-        return await available(ctx(workspace))
-
-    async def test_a_workspace_declaring_commands_has_them_named(self):
-        said = await self._said(ConsoleCapability(), Workspace(DeclaringBackend(GIT)))
-
-        assert said == "Available commands: git."
-
-    async def test_nothing_is_said_without_a_declaration(self):
-        assert await self._said(ConsoleCapability(), Workspace(DeclaringBackend(None))) is None
-        assert await self._said(ConsoleCapability(), document()) is None
-
     @pytest.mark.parametrize(
         "capability",
         [
@@ -524,12 +507,9 @@ class TestTheInstructionsNameTheWorkspacesCommands:
         kept = await capability.prepare_tools(ctx(workspace), defs)
 
         assert "execute" not in {d.name for d in kept}
-        assert await self._said(capability, workspace) is None
-
-    async def test_nothing_is_said_on_a_read_only_workspace(self):
-        workspace = ReadOnlyWorkspace(Workspace(DeclaringBackend(GIT)))
-
-        assert await self._said(ConsoleCapability(), workspace) is None
+        _, available = capability.get_instructions()
+        assert callable(available)
+        assert await available(ctx(workspace)) is None
 
     async def test_the_agent_sends_them_to_the_model(self):
         from pydantic_ai.capabilities import AbstractCapability

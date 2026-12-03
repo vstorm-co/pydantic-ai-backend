@@ -168,15 +168,7 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         super().__init__(provider=DOCKER_PROVIDER, opener=open_container, ref=ref, env=env)
 
     async def command_declaration(self) -> CommandDeclaration | None:
-        """The runtime's declaration, when it describes the container commands reach.
-
-        A new container is created from the configured runtime, so it is
-        described without any I/O. One that already exists - a ref from an
-        earlier run, or a configured `container_name` - may have been created
-        under another runtime, so it is described only if it was created from
-        the same image; a mismatch says nothing rather than something wrong.
-        Checked once per backend.
-        """
+        """The runtime's declaration; `None` for an existing container from another image."""
         if self._declaration is None or self._declaration_checked:
             return self._declaration
         name = self.ref.id if self.ref is not None else self._container_name

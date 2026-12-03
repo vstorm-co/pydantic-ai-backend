@@ -89,19 +89,12 @@ while `ripgrep`, `fd`, `jq`, `less` and `procps` come to 4.3 MB between them.
 
 ### Telling the model what it can run
 
-A runtime describes its image's commands in three fields, and `ConsoleCapability`
-turns them into instructions, so the model does not spend turns probing with
-`which` or rewriting bash for `sh`:
-
-- **`tools`** — commands the image provides, as a model types them: `rg` and
-  `fd`, not Debian's `ripgrep` and `fd-find`. A runtime that declares any is
-  taken to have the standard shell utilities as well.
-- **`missing_tools`** — commands a model would expect that the image lacks.
-- **`shell`** — what `/bin/sh` is, a `ShellType`: `"dash"`, `"busybox"` or
-  `"bash"`. Commands run under `/bin/sh -c`, which is dash on the Debian-based
-  images even where bash is installed, and BusyBox ash on `deno` and `go`. Most
-  bash-isms then fail with an error the model can read, but `{1..3}` stays
-  literal and `echo -e` prints its `-e`, with nothing to say so.
+All built-in runtimes declare executable names in `tools`, expected but absent
+commands in `missing_tools`, and the shell behind `/bin/sh` in `shell`
+(`"dash"`, `"busybox"` or `"bash"`). When tools are declared, the prompt also
+names standard utilities, omitting any listed in `missing_tools`. The shell
+matters because commands run under `/bin/sh -c`: on dash `{1..3}` stays literal
+and `echo -e` prints `-e`, with no error.
 
 For the `coding` runtime the model is told:
 
@@ -111,34 +104,11 @@ Not installed: gcc, make, patch, unzip, wget.
 Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
 ```
 
-The standard utilities are named as a group because each image has several
-hundred commands on `PATH`; one declared missing is left out of the group.
-Nothing is said when the workspace declares nothing, is read-only, or `execute`
-is not offered — by `include_execute` or by the permission ruleset.
-
-A custom runtime declares its own. None of the three fields installs anything,
-or is part of the image's identity: they record what `image`, `setup_commands`
-and `packages` put on `PATH`, and correcting one does not rebuild the image.
-
-```python
-runtime = RuntimeConfig(
-    name="api-client",
-    base_image="python:3.12-slim",
-    setup_commands=[
-        "apt-get update && apt-get install -y --no-install-recommends git "
-        "&& rm -rf /var/lib/apt/lists/*",
-    ],
-    packages=["httpx"],
-    tools=["python", "pip", "git"],
-    missing_tools=["gcc", "curl"],
-    shell="dash",
-)
-```
-
-A container is described only when it runs the configured runtime's image. A
-workspace reattached to a container created under a different runtime — a ref
-from an earlier run, or a `container_name` that already exists — says nothing
-rather than describe the wrong image.
+Custom runtimes use the same fields, for example
+`RuntimeConfig(name="custom", image="example:1", tools=["rg"], missing_tools=["gcc"], shell="dash")`.
+These fields describe the image and do not install packages or affect its tag.
+A backend reattaching by ref or container name omits the declaration if the
+existing container was created from a different image.
 
 A workspace backend of your own can do the same by implementing
 `DeclaresCommands`: one async `command_declaration()` returning a

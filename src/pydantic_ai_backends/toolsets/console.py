@@ -635,27 +635,13 @@ def get_console_system_prompt(edit_format: EditFormat = "str_replace") -> str:
 
 
 STANDARD_UTILITIES = ("grep", "sed", "awk", "find", "xargs", "sort", "diff", "tar")
-"""Named alongside declared commands as examples of what is there besides them.
-
-Every built-in runtime has them, BusyBox ones included, and a test holds each
-built image to it. A few are enough to say "the usual tools are here"; all of
-them would be several hundred names.
-"""
+"""Examples of standard utilities available in every built-in runtime."""
 
 _SHELL_NAMES: dict[ShellType, str] = {"dash": "dash", "busybox": "BusyBox ash", "bash": "bash"}
 
 
 def render_command_declaration(declaration: CommandDeclaration) -> str | None:
-    """The instruction text for `declaration`; `None` when it says nothing.
-
-    Example output, for the `coding` runtime:
-
-    ```text
-    Available commands: git, rg, ..., plus the standard shell utilities (grep, sed, ...).
-    Not installed: gcc, make, patch, unzip, wget.
-    Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
-    ```
-    """
+    """The instruction text for `declaration`, one line per part; `None` when empty."""
     lines: list[str | None] = [
         _available_line(declaration),
         _missing_line(declaration),
@@ -665,7 +651,6 @@ def render_command_declaration(declaration: CommandDeclaration) -> str | None:
 
 
 def _available_line(declaration: CommandDeclaration) -> str | None:
-    """`Available commands: ...`, plus the standard utilities the image has."""
     if not declaration.commands:
         return None
     line = f"Available commands: {', '.join(declaration.commands)}"
@@ -676,7 +661,6 @@ def _available_line(declaration: CommandDeclaration) -> str | None:
 
 
 def _missing_line(declaration: CommandDeclaration) -> str | None:
-    """`Not installed: ...`."""
     if not declaration.missing:
         return None
     return f"Not installed: {', '.join(declaration.missing)}."
@@ -696,14 +680,7 @@ def _shell_line(declaration: CommandDeclaration) -> str | None:
 
 
 async def get_available_commands_prompt(workspace: Workspace) -> str | None:
-    """Instruction text naming the commands `workspace` provides, or `None`.
-
-    For an agent that assembles its own instructions instead of using
-    `ConsoleCapability`, which adds this itself. Says nothing on a read-only
-    workspace - it runs no commands - or one whose backend does not implement
-    :class:`~pydantic_ai_backends.protocol.DeclaresCommands`. Whether the model
-    is offered `execute` at all is the caller's to check.
-    """
+    """The commands a writable workspace declares; checking `execute` is the caller's job."""
     if workspace.read_only:
         return None
     backend = workspace.backend

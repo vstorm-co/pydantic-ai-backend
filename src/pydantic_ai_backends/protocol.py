@@ -19,19 +19,10 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class DeclaresCommands(Protocol):
-    """A workspace backend that knows which commands its environment provides.
-
-    `ConsoleCapability` names them in its instructions, so the model does not
-    spend turns finding out with `which` or retrying bash syntax under `sh`.
-    """
+    """A workspace backend that declares the commands its environment provides."""
 
     async def command_declaration(self) -> CommandDeclaration | None:
-        """What the environment provides, or `None` when that is not known.
-
-        Asked before every model request, so it should be cheap, and must not
-        create the environment. Return `None` rather than a guess: telling the
-        model a command exists when it does not costs more than saying nothing.
-        """
+        """Return known commands or `None` without creating the environment."""
         ...
 
 
