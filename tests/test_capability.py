@@ -8,7 +8,7 @@ from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
-from pydantic_ai.workspaces import ReadOnlyWorkspace
+from pydantic_ai.workspaces import ReadOnlyWorkspace, Workspace
 
 from pydantic_ai_backends.capability import TOOL_OPERATIONS, ConsoleCapability
 from pydantic_ai_backends.permissions.checker import PermissionDeniedError
@@ -17,8 +17,14 @@ from pydantic_ai_backends.permissions.presets import (
     PERMISSIVE_RULESET,
     READONLY_RULESET,
 )
+from pydantic_ai_backends.permissions.types import (
+    OperationPermissions,
+    PermissionRule,
+    PermissionRuleset,
+)
 from pydantic_ai_backends.toolsets.console import EXECUTE_TOOLS, create_console_toolset
-from tests.support import call, ctx, document
+from pydantic_ai_backends.types import CommandDeclaration
+from tests.support import DeclaringBackend, call, ctx, document
 
 
 def _make_ctx():
@@ -50,9 +56,9 @@ class TestConsoleCapability:
 
     def test_get_instructions(self):
         cap = ConsoleCapability()
-        instructions = cap.get_instructions()
-        assert isinstance(instructions, str)
-        assert "read_file" in instructions
+        prompt, *_ = cap.get_instructions()
+        assert isinstance(prompt, str)
+        assert "read_file" in prompt
 
     @pytest.mark.anyio
     async def test_agent_runs(self):
@@ -470,3 +476,54 @@ class TestToolsetOptionsReachTheToolset:
 
         assert capability.max_image_bytes == 1024
         assert capability.max_document_bytes == 2048
+
+
+GIT = CommandDeclaration(commands=("git",))
+
+
+class TestTheInstructionsNameTheWorkspacesCommands:
+    @pytest.mark.parametrize(
+        "capability",
+        [
+            ConsoleCapability(include_execute=False),
+            ConsoleCapability(permissions=READONLY_RULESET),
+            # Allowed by default, denied by a rule: `prepare_tools` hides
+            # `execute`, so the instructions must not offer what it runs.
+            ConsoleCapability(
+                permissions=PermissionRuleset(
+                    execute=OperationPermissions(
+                        default="allow", rules=[PermissionRule(pattern="**", action="deny")]
+                    )
+                )
+            ),
+        ],
+        ids=["no-execute", "readonly-ruleset", "denied-by-rule"],
+    )
+    async def test_nothing_is_said_when_the_model_cannot_run_them(self, capability):
+        workspace = Workspace(DeclaringBackend(GIT))
+        toolset = capability.get_toolset()
+        assert toolset is not None
+        defs = [ToolDefinition(name=name) for name in toolset.tools]
+        kept = await capability.prepare_tools(ctx(workspace), defs)
+
+        assert "execute" not in {d.name for d in kept}
+        _, available = capability.get_instructions()
+        assert callable(available)
+        assert await available(ctx(workspace)) is None
+
+    async def test_the_agent_sends_them_to_the_model(self):
+        from pydantic_ai.capabilities import AbstractCapability
+        from pydantic_ai.messages import ModelRequest
+
+        class Supplies(AbstractCapability[object]):
+            def get_workspace(self, ctx, *, ref):
+                return DeclaringBackend(CommandDeclaration(commands=("git", "rg"), shell="dash"))
+
+        agent = Agent(TestModel(call_tools=[]), capabilities=[Supplies(), ConsoleCapability()])
+        result = await agent.run("Hello")
+
+        request = next(m for m in result.all_messages() if isinstance(m, ModelRequest))
+        assert request.instructions is not None
+        assert "Available commands: git, rg.\nCommands run under /bin/sh (dash)" in (
+            request.instructions
+        )

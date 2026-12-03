@@ -1,8 +1,10 @@
 """Tests for RuntimeConfig and runtimes module."""
 
+from typing import get_args
+
 import pytest
 
-from pydantic_ai_backends import BUILTIN_RUNTIMES, RuntimeConfig, get_runtime
+from pydantic_ai_backends import BUILTIN_RUNTIMES, RuntimeConfig, ShellType, get_runtime
 
 
 class TestRuntimeConfig:
@@ -153,6 +155,95 @@ def test_an_npm_runtime_builds_and_its_tools_run(name: str, tools: list[str]):
         client.containers.run(image, ["sh", "-c", script], remove=True)
     finally:
         client.images.remove(image, force=True)
+
+
+class TestRuntimesDeclareTheirCommands:
+    """`tools` is what a model types, which is not what apt installs."""
+
+    def test_every_built_in_runtime_declares_some(self):
+        for name, runtime in BUILTIN_RUNTIMES.items():
+            assert runtime.tools, name
+
+    def test_coding_names_commands_not_packages(self):
+        tools = BUILTIN_RUNTIMES["coding"].tools
+
+        for command in ("git", "rg", "fd", "jq", "uv", "curl", "less", "ps"):
+            assert command in tools, command
+        for package in ("ripgrep", "fd-find", "procps", "ca-certificates"):
+            assert package not in tools, package
+
+    def test_a_custom_runtime_declares_nothing_by_default(self):
+        runtime = RuntimeConfig(name="mine", image="mine:1")
+        assert (runtime.tools, runtime.missing_tools) == ([], [])
+
+    def test_nothing_is_both_present_and_missing(self):
+        for name, runtime in BUILTIN_RUNTIMES.items():
+            assert not set(runtime.tools) & set(runtime.missing_tools), name
+
+    def test_an_unknown_shell_is_refused(self):
+        with pytest.raises(ValueError, match="shell"):
+            RuntimeConfig(name="mine", image="mine:1", shell="fish")  # type: ignore[arg-type]
+
+    def test_every_built_in_runtime_names_its_shell(self):
+        for name, runtime in BUILTIN_RUNTIMES.items():
+            assert runtime.shell in get_args(ShellType), name
+
+    def test_alpine_runtimes_say_they_have_no_bash(self):
+        """BusyBox `sh` only: a model writing bash-isms there gets an error instead."""
+        for name in ("deno", "go"):
+            assert "bash" in BUILTIN_RUNTIMES[name].missing_tools, name
+
+
+def check_declared(runtime: RuntimeConfig) -> None:
+    """What the instructions say is there, is; what they say is missing, is."""
+    docker = pytest.importorskip("docker")
+    from pydantic_ai_backends.backends.docker._image import resolve_image
+    from pydantic_ai_backends.toolsets.console import STANDARD_UTILITIES
+
+    client = docker.from_env()
+    image = resolve_image(client, runtime, "")
+    present = [*runtime.tools]
+    if runtime.tools:
+        present += [u for u in STANDARD_UTILITIES if u not in runtime.missing_tools]
+    if runtime.shell in ("dash", "busybox") and "bash" not in runtime.missing_tools:
+        present.append("bash")  # the instructions suggest `bash -c` there
+    script = " && ".join(
+        [f"command -v {tool}" for tool in present]
+        + [f"! command -v {tool}" for tool in runtime.missing_tools]
+        # Each `ShellType` is named after the binary /bin/sh resolves to.
+        + ([f'readlink -f /bin/sh | grep -q "/{runtime.shell}$"'] if runtime.shell else [])
+    )
+    try:
+        # Exits non-zero on the first claim that is wrong, which raises.
+        client.containers.run(image, ["sh", "-c", script], remove=True)
+    finally:
+        if runtime.image is None:
+            client.images.remove(image, force=True)
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("name", sorted(BUILTIN_RUNTIMES))
+def test_a_runtimes_declared_commands_are_on_its_path(name: str):
+    check_declared(BUILTIN_RUNTIMES[name])
+
+
+@pytest.mark.docker
+async def test_a_container_from_another_runtime_is_not_described():
+    """Docker records the image a container was made from as it was named; match it."""
+    pytest.importorskip("docker")
+    from pydantic_ai_backends import DockerWorkspace
+
+    first = DockerWorkspace(runtime="python-minimal")
+    backend = first.backend()
+    await backend.run(["true"])
+    assert backend.ref is not None
+    try:
+        same = first.backend(backend.ref)
+        assert await same.command_declaration() is not None
+        other = DockerWorkspace(runtime="deno").backend(backend.ref)
+        assert await other.command_declaration() is None
+    finally:
+        await first.destroy(backend.ref)
 
 
 class TestGetRuntime:

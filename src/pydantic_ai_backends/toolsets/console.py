@@ -20,6 +20,7 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.toolsets import FunctionToolset
 from pydantic_ai.workspaces import Workspace
 
+from pydantic_ai_backends.protocol import DeclaresCommands
 from pydantic_ai_backends.toolsets import _failures, _guard, _ruleset, _tracking
 from pydantic_ai_backends.toolsets._content import (
     DEFAULT_MAX_DOCUMENT_BYTES as DEFAULT_MAX_DOCUMENT_BYTES,
@@ -89,6 +90,7 @@ from pydantic_ai_backends.types import GrepMatch
 if TYPE_CHECKING:
     from pydantic_ai_backends.permissions.checker import AskCallback, AskFallback
     from pydantic_ai_backends.permissions.types import PermissionRuleset
+    from pydantic_ai_backends.types import CommandDeclaration, ShellType
 
 EditFormat = Literal["str_replace", "hashline"]
 """Supported file-editing formats for the console toolset."""
@@ -630,6 +632,62 @@ def get_console_system_prompt(edit_format: EditFormat = "str_replace") -> str:
     if edit_format == "hashline":
         return HASHLINE_CONSOLE_PROMPT
     return CONSOLE_SYSTEM_PROMPT
+
+
+STANDARD_UTILITIES = ("grep", "sed", "awk", "find", "xargs", "sort", "diff", "tar")
+"""Examples of standard utilities available in every built-in runtime."""
+
+_SHELL_NAMES: dict[ShellType, str] = {"dash": "dash", "busybox": "BusyBox ash", "bash": "bash"}
+
+
+def render_command_declaration(declaration: CommandDeclaration) -> str | None:
+    """The instruction text for `declaration`, one line per part; `None` when empty."""
+    lines: list[str | None] = [
+        _available_line(declaration),
+        _missing_line(declaration),
+        _shell_line(declaration),
+    ]
+    return "\n".join(line for line in lines if line) or None
+
+
+def _available_line(declaration: CommandDeclaration) -> str | None:
+    if not declaration.commands:
+        return None
+    line = f"Available commands: {', '.join(declaration.commands)}"
+    utilities: list[str] = [u for u in STANDARD_UTILITIES if u not in declaration.missing]
+    if declaration.standard_utilities and utilities:
+        line += f", plus the standard shell utilities ({', '.join(utilities)})"
+    return line + "."
+
+
+def _missing_line(declaration: CommandDeclaration) -> str | None:
+    if not declaration.missing:
+        return None
+    return f"Not installed: {', '.join(declaration.missing)}."
+
+
+def _shell_line(declaration: CommandDeclaration) -> str | None:
+    """Which shell runs commands, and how to get bash when it is not that one."""
+    if declaration.shell is None:
+        return None
+    line = f"Commands run under /bin/sh ({_SHELL_NAMES[declaration.shell]})"
+    if declaration.shell == "bash":
+        return line + "."
+    if "bash" in declaration.missing:
+        return line + ", not bash."
+    # Bash is usually installed even where it is not /bin/sh.
+    return line + ", not bash; use `bash -c '...'` for bash syntax."
+
+
+async def get_available_commands_prompt(workspace: Workspace) -> str | None:
+    """The commands a writable workspace declares; checking `execute` is the caller's job."""
+    if workspace.read_only:
+        return None
+    backend = workspace.backend
+    if not isinstance(backend, DeclaresCommands):
+        return None
+    declaration = await backend.command_declaration()
+    return None if declaration is None else render_command_declaration(declaration)
 
 
 ConsoleToolset = create_console_toolset

@@ -145,6 +145,27 @@ class GrepMatch(TypedDict):
     line: str
 
 
+ShellType = Literal["bash", "dash", "busybox"]
+"""The binary behind `/bin/sh` (BusyBox provides ash)."""
+
+
+@dataclass(frozen=True)
+class CommandDeclaration:
+    """Commands and shell declared by a workspace backend."""
+
+    commands: tuple[str, ...] = ()
+    """Command names a model would type, e.g. `("git", "rg")`."""
+
+    missing: tuple[str, ...] = ()
+    """Commands a model would expect that the environment lacks, e.g. `("bash",)`."""
+
+    shell: ShellType | None = None
+    """What `/bin/sh` is; `None` when unknown."""
+
+    standard_utilities: bool = False
+    """Include standard shell utilities alongside commands, excluding any listed in `missing`."""
+
+
 class RuntimeConfig(BaseModel):
     """Configuration for a Docker runtime environment.
 
@@ -182,6 +203,19 @@ class RuntimeConfig(BaseModel):
 
     packages: list[str] = []
     """Packages to install (e.g., ["pandas", "numpy", "matplotlib"])."""
+
+    tools: list[str] = []
+    """Commands on `PATH` as a model types them (`rg`, not `ripgrep`); installs nothing.
+
+    The standard shell utilities (`grep`, `sed`, ...) are assumed. Not part of
+    the image tag, like `missing_tools` and `shell`.
+    """
+
+    missing_tools: list[str] = []
+    """Commands a model would expect that the image lacks, standard utilities included."""
+
+    shell: ShellType | None = None
+    """What `/bin/sh` is; commands run under `/bin/sh -c`. `None` says nothing."""
 
     package_manager: Literal["pip", "npm", "apt", "cargo"] = "pip"
     """Package manager to use for installation."""

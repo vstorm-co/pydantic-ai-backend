@@ -14,7 +14,16 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from pydantic_ai_backends.types import CommandOutcome
+    from pydantic_ai_backends.types import CommandDeclaration, CommandOutcome
+
+
+@runtime_checkable
+class DeclaresCommands(Protocol):
+    """A workspace backend that declares the commands its environment provides."""
+
+    async def command_declaration(self) -> CommandDeclaration | None:
+        """Return known commands or `None` without creating the environment."""
+        ...
 
 
 class SandboxProbeError(RuntimeError):
