@@ -656,7 +656,7 @@ def render_command_declaration(declaration: CommandDeclaration) -> str | None:
     Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
     ```
     """
-    lines = [
+    lines: list[str | None] = [
         _available_line(declaration),
         _missing_line(declaration),
         _shell_line(declaration),
@@ -669,7 +669,7 @@ def _available_line(declaration: CommandDeclaration) -> str | None:
     if not declaration.commands:
         return None
     line = f"Available commands: {', '.join(declaration.commands)}"
-    utilities = [u for u in STANDARD_UTILITIES if u not in declaration.missing]
+    utilities: list[str] = [u for u in STANDARD_UTILITIES if u not in declaration.missing]
     if declaration.standard_utilities and utilities:
         line += f", plus the standard shell utilities ({', '.join(utilities)})"
     return line + "."
