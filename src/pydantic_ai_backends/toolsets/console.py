@@ -656,25 +656,43 @@ def render_command_declaration(declaration: CommandDeclaration) -> str | None:
     Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
     ```
     """
-    lines: list[str] = []
-    missing = set(declaration.missing)
-    if declaration.commands:
-        line = f"Available commands: {', '.join(declaration.commands)}"
-        utilities = [u for u in STANDARD_UTILITIES if u not in missing]
-        if declaration.standard_utilities and utilities:
-            line += f", plus the standard shell utilities ({', '.join(utilities)})"
-        lines.append(line + ".")
-    if declaration.missing:
-        lines.append(f"Not installed: {', '.join(declaration.missing)}.")
-    if declaration.shell is not None:
-        line = f"Commands run under /bin/sh ({_SHELL_NAMES[declaration.shell]})"
-        if declaration.shell != "bash":
-            line += ", not bash"
-            # Bash is usually installed even where it is not /bin/sh.
-            if "bash" not in missing:
-                line += "; use `bash -c '...'` for bash syntax"
-        lines.append(line + ".")
-    return "\n".join(lines) or None
+    lines = [
+        _available_line(declaration),
+        _missing_line(declaration),
+        _shell_line(declaration),
+    ]
+    return "\n".join(line for line in lines if line) or None
+
+
+def _available_line(declaration: CommandDeclaration) -> str | None:
+    """`Available commands: ...`, plus the standard utilities the image has."""
+    if not declaration.commands:
+        return None
+    line = f"Available commands: {', '.join(declaration.commands)}"
+    utilities = [u for u in STANDARD_UTILITIES if u not in declaration.missing]
+    if declaration.standard_utilities and utilities:
+        line += f", plus the standard shell utilities ({', '.join(utilities)})"
+    return line + "."
+
+
+def _missing_line(declaration: CommandDeclaration) -> str | None:
+    """`Not installed: ...`."""
+    if not declaration.missing:
+        return None
+    return f"Not installed: {', '.join(declaration.missing)}."
+
+
+def _shell_line(declaration: CommandDeclaration) -> str | None:
+    """Which shell runs commands, and how to get bash when it is not that one."""
+    if declaration.shell is None:
+        return None
+    line = f"Commands run under /bin/sh ({_SHELL_NAMES[declaration.shell]})"
+    if declaration.shell == "bash":
+        return line + "."
+    if "bash" in declaration.missing:
+        return line + ", not bash."
+    # Bash is usually installed even where it is not /bin/sh.
+    return line + ", not bash; use `bash -c '...'` for bash syntax."
 
 
 async def get_available_commands_prompt(workspace: Workspace) -> str | None:
