@@ -68,6 +68,14 @@ PATH_OPERATIONS: set[PermissionOperation] = {"read", "write", "edit"}
 COMMAND_OPERATIONS: set[PermissionOperation] = {"execute"}
 """Operations checked per command, taken from the call's `command` argument."""
 
+STANDARD_UTILITIES = ("grep", "sed", "awk", "find", "xargs", "sort", "diff", "tar")
+"""Named alongside a workspace's declared commands, as examples of what any image has.
+
+Every built-in runtime has them, BusyBox ones included, and a test holds each
+built image to it. Listing a few is enough to say "the usual tools are here";
+listing all of them would be several hundred names.
+"""
+
 MUTATING_TOOLS = frozenset({"write_file", "edit_file", "hashline_edit", "execute"})
 """Tools a read-only workspace refuses, so they are not offered on one."""
 
@@ -237,9 +245,20 @@ class ConsoleCapability(AbstractCapability[Any]):
         ):
             return None
         backend = ctx.workspace.backend
-        if not isinstance(backend, DeclaresCommands) or not backend.commands:
+        if not isinstance(backend, DeclaresCommands):
             return None
-        return f"Available commands: {', '.join(backend.commands)}."
+        commands, missing = list(backend.commands), list(backend.missing_commands)
+        if not commands and not missing:
+            return None
+        utilities = f"the standard shell utilities ({', '.join(STANDARD_UTILITIES)})"
+        lines = [
+            f"Available commands: {', '.join(commands)}, plus {utilities}."
+            if commands
+            else f"Available commands: {utilities}."
+        ]
+        if missing:
+            lines.append(f"Not installed: {', '.join(missing)}.")
+        return "\n".join(lines)
 
     async def prepare_tools(
         self,

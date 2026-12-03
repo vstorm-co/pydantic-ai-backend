@@ -12,8 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RuntimeConfig.tools`: the commands a runtime's image provides, as a model types
   them (`rg`, `fd`, `ps` rather than `ripgrep`, `fd-find`, `procps`). Filled in for
   every built-in runtime, and checked with `command -v` in each built image.
+- `RuntimeConfig.missing_tools`: commands a model would expect that the image lacks,
+  e.g. `bash` on the Alpine-based `deno` and `go`, `ps` and `gcc` on the slim Python
+  images. Also checked against each built image.
 - `ConsoleCapability` names the workspace's commands in its instructions
-  ("Available commands: git, rg, …") when the workspace backend implements the new
+  ("Available commands: git, rg, …, plus the standard shell utilities (grep, sed, …)",
+  then "Not installed: …") when the workspace backend implements the new
   `DeclaresCommands` protocol, as `DockerWorkspace` now does from its runtime.
   Nothing is added on a read-only workspace or when `execute` is not offered. (#152)
 

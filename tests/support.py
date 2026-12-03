@@ -94,10 +94,17 @@ async def call(toolset: Any, tool: str, context: RunContext[Any], **args: Any) -
 class DeclaringBackend(LocalWorkspaceBackend):
     """A local directory whose backend declares the commands it provides."""
 
-    def __init__(self, commands: Sequence[str], path: Path | None = None) -> None:
+    def __init__(
+        self, commands: Sequence[str], missing: Sequence[str] = (), path: Path | None = None
+    ) -> None:
         super().__init__(path or Path.cwd())
         self._commands = list(commands)
+        self._missing = list(missing)
 
     @property
     def commands(self) -> Sequence[str]:
         return self._commands
+
+    @property
+    def missing_commands(self) -> Sequence[str]:
+        return self._missing

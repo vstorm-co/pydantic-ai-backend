@@ -189,8 +189,16 @@ class RuntimeConfig(BaseModel):
     Not package names: Debian's `fd-find` and `procps` are `fd` and `ps` here.
     Nothing installs from this list. It records what `image`, `setup_commands`
     and `packages` put on `PATH`, so `ConsoleCapability` can tell the model what
-    it may run instead of leaving it to probe with `which`. An empty list says
-    nothing, and the instructions then say nothing either.
+    it may run instead of leaving it to probe with `which`. The standard shell
+    utilities (`grep`, `sed`, `find`, ...) are assumed and need not be listed.
+    """
+
+    missing_tools: list[str] = []
+    """Commands a model would expect here that the image does not have (e.g. `["bash"]`).
+
+    Only the ones worth saying: an Alpine image has no `bash`, a slim one no
+    `ps` or `gcc`, and a model that is not told reaches for them anyway, then
+    spends a turn on the error. `ConsoleCapability` names them as not installed.
     """
 
     package_manager: Literal["pip", "npm", "apt", "cargo"] = "pip"

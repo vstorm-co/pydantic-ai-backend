@@ -484,7 +484,27 @@ class TestTheInstructionsNameTheWorkspacesCommands:
     def test_a_workspace_declaring_commands_has_them_named(self):
         said = self._said(ConsoleCapability(), Workspace(DeclaringBackend(["git", "rg", "fd"])))
 
-        assert said == "Available commands: git, rg, fd."
+        assert said == (
+            "Available commands: git, rg, fd, plus the standard shell utilities "
+            "(grep, sed, awk, find, xargs, sort, diff, tar)."
+        )
+
+    def test_what_is_missing_is_named_too(self):
+        workspace = Workspace(DeclaringBackend(["go"], missing=["bash", "gcc"]))
+
+        said = self._said(ConsoleCapability(), workspace)
+
+        assert said is not None
+        assert said.startswith("Available commands: go, plus the standard shell utilities")
+        assert said.endswith("\nNot installed: bash, gcc.")
+
+    def test_missing_alone_still_says_the_utilities_are_there(self):
+        said = self._said(ConsoleCapability(), Workspace(DeclaringBackend([], missing=["bash"])))
+
+        assert said == (
+            "Available commands: the standard shell utilities "
+            "(grep, sed, awk, find, xargs, sort, diff, tar).\nNot installed: bash."
+        )
 
     def test_nothing_is_said_when_nothing_is_declared(self):
         assert self._said(ConsoleCapability(), Workspace(DeclaringBackend([]))) is None
@@ -517,4 +537,4 @@ class TestTheInstructionsNameTheWorkspacesCommands:
         result = await agent.run("Hello")
 
         request = next(m for m in result.all_messages() if isinstance(m, ModelRequest))
-        assert "Available commands: git, rg." in (request.instructions or "")
+        assert "Available commands: git, rg, plus" in (request.instructions or "")

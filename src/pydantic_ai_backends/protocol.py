@@ -32,6 +32,11 @@ class DeclaresCommands(Protocol):
         """Command names a model would type, e.g. `["git", "rg"]`; empty when unknown."""
         ...
 
+    @property
+    def missing_commands(self) -> Sequence[str]:
+        """Commands a model would expect that the environment lacks, e.g. `["bash"]`."""
+        ...
+
 
 class SandboxProbeError(RuntimeError):
     """The provider cannot currently confirm liveness; this does not prove loss."""

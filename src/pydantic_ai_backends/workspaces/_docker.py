@@ -85,6 +85,7 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
             still find it there, and no ref reaches any other container.
         commands: What the container's image provides, from its runtime's
             `tools`; see :class:`~pydantic_ai_backends.protocol.DeclaresCommands`.
+        missing_commands: What it lacks, from the runtime's `missing_tools`.
     """
 
     def __init__(
@@ -95,8 +96,10 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         env: Mapping[str, str] | None = None,
         container_name: str | None = None,
         commands: Sequence[str] = (),
+        missing_commands: Sequence[str] = (),
     ) -> None:
         self._commands = tuple(commands)
+        self._missing_commands = tuple(missing_commands)
 
         async def open_container(name: str | None) -> tuple[str, RunnerSandbox]:
             if container_name is not None and name is None:
@@ -127,6 +130,11 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
     def commands(self) -> Sequence[str]:
         """Commands the container's runtime declares; empty without a runtime."""
         return self._commands
+
+    @property
+    def missing_commands(self) -> Sequence[str]:
+        """Commands the container's runtime declares missing; empty without a runtime."""
+        return self._missing_commands
 
 
 @dataclass(kw_only=True)
@@ -218,24 +226,23 @@ class DockerWorkspace(AbstractCapability[object]):
 
     def backend(self, ref: WorkspaceRef | None = None) -> DockerWorkspaceBackend:
         """A backend for `ref`, or for a new container; no I/O until its first operation."""
+        runtime = self._runtime_config()
         return DockerWorkspaceBackend(
             sandbox_factory=self._sandbox,
             ref=ref,
             env=self.env,
             container_name=self.container_name,
-            commands=self._commands(),
+            commands=runtime.tools if runtime is not None else (),
+            missing_commands=runtime.missing_tools if runtime is not None else (),
         )
 
-    def _commands(self) -> Sequence[str]:
-        """The tools `runtime` declares, looking a built-in up by name."""
-        runtime = self.runtime
-        if runtime is None:
-            return ()
-        if isinstance(runtime, str):
-            from pydantic_ai_backends.backends.docker.runtimes import get_runtime
+    def _runtime_config(self) -> RuntimeConfig | None:
+        """`runtime` as a `RuntimeConfig`, looking a built-in up by name."""
+        if not isinstance(self.runtime, str):
+            return self.runtime
+        from pydantic_ai_backends.backends.docker.runtimes import get_runtime
 
-            runtime = get_runtime(runtime)
-        return runtime.tools
+        return get_runtime(self.runtime)
 
     def get_workspace(
         self, ctx: RunContext[object], *, ref: WorkspaceRef | None

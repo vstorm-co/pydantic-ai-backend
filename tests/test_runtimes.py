@@ -171,20 +171,34 @@ class TestRuntimesDeclareTheirCommands:
             assert package not in tools, package
 
     def test_a_custom_runtime_declares_nothing_by_default(self):
-        assert RuntimeConfig(name="mine", image="mine:1").tools == []
+        runtime = RuntimeConfig(name="mine", image="mine:1")
+        assert (runtime.tools, runtime.missing_tools) == ([], [])
+
+    def test_nothing_is_both_present_and_missing(self):
+        for name, runtime in BUILTIN_RUNTIMES.items():
+            assert not set(runtime.tools) & set(runtime.missing_tools), name
+
+    def test_alpine_runtimes_say_they_have_no_bash(self):
+        """BusyBox `sh` only: a model writing bash-isms there gets an error instead."""
+        for name in ("deno", "go"):
+            assert "bash" in BUILTIN_RUNTIMES[name].missing_tools, name
 
 
 @pytest.mark.docker
 @pytest.mark.parametrize("name", sorted(BUILTIN_RUNTIMES))
 def test_a_runtimes_declared_commands_are_on_its_path(name: str):
-    """A declared command the image lacks would send the model after it anyway."""
+    """What the instructions say is there, is; what they say is missing, is."""
     docker = pytest.importorskip("docker")
     from pydantic_ai_backends.backends.docker._image import resolve_image
+    from pydantic_ai_backends.capability import STANDARD_UTILITIES
 
     runtime = BUILTIN_RUNTIMES[name]
     client = docker.from_env()
     image = resolve_image(client, runtime, "")
-    script = " && ".join(f"command -v {tool}" for tool in runtime.tools)
+    script = " && ".join(
+        [f"command -v {tool}" for tool in [*runtime.tools, *STANDARD_UTILITIES]]
+        + [f"! command -v {tool}" for tool in runtime.missing_tools]
+    )
     try:
         client.containers.run(image, ["sh", "-c", script], remove=True)
     finally:
