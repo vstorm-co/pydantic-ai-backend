@@ -20,7 +20,7 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.toolsets import FunctionToolset
 from pydantic_ai.workspaces import Workspace
 
-from pydantic_ai_backends.toolsets import _failures, _guard, _ruleset, _tracking
+from pydantic_ai_backends.toolsets import _events, _failures, _guard, _ruleset, _tracking
 from pydantic_ai_backends.toolsets._content import (
     DEFAULT_MAX_DOCUMENT_BYTES as DEFAULT_MAX_DOCUMENT_BYTES,
 )
@@ -347,16 +347,19 @@ def create_console_toolset(  # noqa: C901
         return register
 
     async def binary_content(
-        target: FileOps, path: str
+        ctx: RunContext[Any], target: FileOps, path: str
     ) -> Any | None:  # pragma: no cover - exercised through read_file
         """Image or document content for `path`, when either is enabled."""
+        content = None
         if image_support:
-            image = await image_content(target, path, max_image_bytes)
-            if image is not None:
-                return image
-        if document_support:
-            return await document_content(target, path, max_document_bytes)
-        return None
+            content = await image_content(target, path, max_image_bytes)
+        if content is None and document_support:
+            content = await document_content(target, path, max_document_bytes)
+        if content is not None and not isinstance(content, str):
+            # The model was sent the file, perhaps downscaled; the event hashes
+            # the file itself, which is what a listener reads back to compare.
+            await _events.emit_read(ctx, path, await target.read_bytes(path))
+        return content
 
     @described("ls")
     @_degrade_on_error
@@ -389,7 +392,7 @@ def create_console_toolset(  # noqa: C901
             limit: int = 2000,
         ) -> Any:
             """Read file content with hashline tags."""
-            binary = await binary_content(backend_for(ctx), path)
+            binary = await binary_content(ctx, backend_for(ctx), path)
             if binary is not None:
                 return binary
 
@@ -405,6 +408,7 @@ def create_console_toolset(  # noqa: C901
 
             raw = await backend.read_bytes(path)
             _tracking.record_read(view_for(ctx), path, raw)
+            await _events.emit_read(ctx, path, raw)
             return format_hashline_output(raw.decode("utf-8", errors="replace"), offset, limit)
 
     else:
@@ -418,7 +422,7 @@ def create_console_toolset(  # noqa: C901
             limit: int = 2000,
         ) -> Any:
             """Read file content with line numbers."""
-            binary = await binary_content(backend_for(ctx), path)
+            binary = await binary_content(ctx, backend_for(ctx), path)
             if binary is not None:
                 return binary
 
@@ -426,7 +430,9 @@ def create_console_toolset(  # noqa: C901
             result = await backend.read(path, offset, limit)
             if result.startswith("Error"):
                 return _failures.steer(ctx, result)
-            await _tracking.record_path_read(backend, view_for(ctx), path)
+            raw = await _tracking.record_path_read(backend, view_for(ctx), path)
+            if raw is not None:
+                await _events.emit_read(ctx, path, raw)
             return result
 
     @described("write_file", requires_approval=write_approval)
@@ -443,7 +449,9 @@ def create_console_toolset(  # noqa: C901
 
         # The agent knows this file's content now, so an immediate edit must not
         # be refused as stale.
-        _tracking.record_read(view_for(ctx), path, content.encode("utf-8"))
+        data = content.encode("utf-8")
+        _tracking.record_read(view_for(ctx), path, data)
+        await _events.emit_written(ctx, path, data)
         return f"Wrote {len(content.splitlines())} lines to {result.path}"
 
     if edit_format == "hashline":
@@ -485,6 +493,7 @@ def create_console_toolset(  # noqa: C901
                 written = await backend.write(path, new_text)
                 if written.error:
                     return _failures.steer(ctx, f"Error: {written.error}")
+                await _events.emit_written(ctx, path, new_text.encode("utf-8"))
                 return f"Edited {written.path}: {summary}"
 
     else:
@@ -518,7 +527,9 @@ def create_console_toolset(  # noqa: C901
 
                 # The agent's view is the post-edit content now, so a follow-up
                 # edit must not be flagged as stale.
-                await _tracking.record_path_read(backend, view, path)
+                edited = await _tracking.record_path_read(backend, view, path)
+                if edited is not None:
+                    await _events.emit_written(ctx, path, edited)
                 return f"Edited {result.path}: replaced {result.occurrences} occurrence(s)"
 
     @described("glob")

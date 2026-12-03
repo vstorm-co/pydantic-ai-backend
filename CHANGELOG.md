@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Console file tools emit Pydantic AI Harness's `FileReadEvent` and `FileWrittenEvent`
+  when the Harness is installed, so `ReportStaleFiles` tracks files read or written
+  through `ConsoleCapability`. The Harness stays optional; shell commands run through
+  `execute` emit no events.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

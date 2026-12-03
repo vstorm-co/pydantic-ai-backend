@@ -98,6 +98,10 @@ dev = [
     "httpx>=0.28.0",
     "pillow>=10.0.0",
     "fastapi>=0.115.0",
+    # The console tools emit its `FileReadEvent`/`FileWrittenEvent` when it is
+    # installed; the tests check them against its real `ReportStaleFiles`. Dev
+    # only: it pins `pydantic-ai-slim` exactly, and it needs Python 3.11.
+    "pydantic-ai-harness>=0.76.0; python_version >= '3.11'",
 ]
 
 [project.urls]
