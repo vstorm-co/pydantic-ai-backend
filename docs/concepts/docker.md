@@ -108,7 +108,7 @@ without `bash`, and say so.
 
 The last line comes from `shell`. Commands run under `/bin/sh -c`, which is dash
 on the Debian-based images even where bash is installed, and BusyBox ash on
-`deno` and `go`. Most bash-isms then fail with an error the model can read, but
+`deno` and `go`. It is a `Shell`: `"dash"`, `"busybox"` or `"bash"`. Most bash-isms then fail with an error the model can read, but
 `{1..3}` stays literal and `echo -e` prints its `-e`, with nothing to say so.
 
 The line is left out when the workspace declares nothing, is read-only, or

@@ -19,6 +19,7 @@ from pydantic_ai.workspaces import (
 )
 
 from pydantic_ai_backends import StateBackend
+from pydantic_ai_backends.types import Shell
 from pydantic_ai_backends.workspaces import StateWorkspaceBackend
 
 
@@ -98,7 +99,7 @@ class DeclaringBackend(LocalWorkspaceBackend):
         self,
         commands: Sequence[str],
         missing: Sequence[str] = (),
-        shell: str | None = None,
+        shell: Shell | None = None,
         path: Path | None = None,
     ) -> None:
         super().__init__(path or Path.cwd())
@@ -115,5 +116,5 @@ class DeclaringBackend(LocalWorkspaceBackend):
         return self._missing
 
     @property
-    def shell(self) -> str | None:
+    def shell(self) -> Shell | None:
         return self._shell

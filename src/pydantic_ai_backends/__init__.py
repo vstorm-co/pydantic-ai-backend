@@ -38,6 +38,7 @@ from pydantic_ai_backends.types import (
     FileInfo,
     RuntimeConfig,
     SandboxUsage,
+    Shell,
 )
 
 if TYPE_CHECKING:
@@ -261,6 +262,7 @@ __all__ = [
     "SandboxFactory",
     "SandboxProbeError",
     "SandboxUnavailableError",
+    "Shell",
     "SandboxUsage",
     "SandboxdWorkspace",
     "SandboxdWorkspaceBackend",

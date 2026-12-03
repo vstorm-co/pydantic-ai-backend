@@ -145,6 +145,14 @@ class GrepMatch(TypedDict):
     line: str
 
 
+Shell = Literal["bash", "dash", "busybox"]
+"""What `/bin/sh` resolves to in an image, named by the binary it links to.
+
+`"dash"` on Debian and Ubuntu, `"busybox"` (its ash) on Alpine, `"bash"` where
+`/bin/sh` is bash itself, as on Fedora and RHEL.
+"""
+
+
 class RuntimeConfig(BaseModel):
     """Configuration for a Docker runtime environment.
 
@@ -193,8 +201,8 @@ class RuntimeConfig(BaseModel):
     utilities (`grep`, `sed`, `find`, ...) are assumed and need not be listed.
     """
 
-    shell: str | None = None
-    """What `/bin/sh` is in the image, e.g. `"dash"` or `"busybox ash"`.
+    shell: Shell | None = None
+    """What `/bin/sh` is in the image: `"dash"`, `"busybox"` or `"bash"`.
 
     Commands run under `/bin/sh -c`, which on Debian is dash even where bash is
     installed. Most bash-isms then fail loudly (`[[: not found`), but some give

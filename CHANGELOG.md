@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   e.g. `bash` on the Alpine-based `deno` and `go`, `ps` and `gcc` on the slim Python
   images. Also checked against each built image.
 - `RuntimeConfig.shell`: what `/bin/sh` is in the image (`dash` on the Debian-based
-  runtimes, `busybox ash` on `deno` and `go`), since commands run under `/bin/sh -c`
+  runtimes, `busybox` on `deno` and `go`), typed as the new `Shell` literal (`"bash" | "dash" | "busybox"`), since commands run under `/bin/sh -c`
   rather than bash. Checked against each built image.
 - `ConsoleCapability` names the workspace's commands in its instructions
   ("Available commands: git, rg, …, plus the standard shell utilities (grep, sed, …)",

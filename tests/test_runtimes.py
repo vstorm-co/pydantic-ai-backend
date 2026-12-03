@@ -1,8 +1,10 @@
 """Tests for RuntimeConfig and runtimes module."""
 
+from typing import get_args
+
 import pytest
 
-from pydantic_ai_backends import BUILTIN_RUNTIMES, RuntimeConfig, get_runtime
+from pydantic_ai_backends import BUILTIN_RUNTIMES, RuntimeConfig, Shell, get_runtime
 
 
 class TestRuntimeConfig:
@@ -178,9 +180,13 @@ class TestRuntimesDeclareTheirCommands:
         for name, runtime in BUILTIN_RUNTIMES.items():
             assert not set(runtime.tools) & set(runtime.missing_tools), name
 
+    def test_an_unknown_shell_is_refused(self):
+        with pytest.raises(ValueError, match="shell"):
+            RuntimeConfig(name="mine", image="mine:1", shell="fish")  # type: ignore[arg-type]
+
     def test_every_built_in_runtime_names_its_shell(self):
         for name, runtime in BUILTIN_RUNTIMES.items():
-            assert runtime.shell in ("dash", "busybox ash"), name
+            assert runtime.shell in get_args(Shell), name
 
     def test_alpine_runtimes_say_they_have_no_bash(self):
         """BusyBox `sh` only: a model writing bash-isms there gets an error instead."""
@@ -202,8 +208,8 @@ def test_a_runtimes_declared_commands_are_on_its_path(name: str):
     script = " && ".join(
         [f"command -v {tool}" for tool in [*runtime.tools, *STANDARD_UTILITIES]]
         + [f"! command -v {tool}" for tool in runtime.missing_tools]
-        # `busybox ash` -> /bin/sh resolves to .../busybox; `dash` -> .../dash.
-        + [f'readlink -f /bin/sh | grep -q "{(runtime.shell or "").split()[0]}$"']
+        # Each `Shell` is named after the binary /bin/sh resolves to.
+        + [f'readlink -f /bin/sh | grep -q "/{runtime.shell}$"']
     )
     try:
         client.containers.run(image, ["sh", "-c", script], remove=True)

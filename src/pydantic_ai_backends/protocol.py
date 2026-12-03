@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from pydantic_ai_backends.types import CommandOutcome
+    from pydantic_ai_backends.types import CommandOutcome, Shell
 
 
 @runtime_checkable
@@ -38,7 +38,7 @@ class DeclaresCommands(Protocol):
         ...
 
     @property
-    def shell(self) -> str | None:
+    def shell(self) -> Shell | None:
         """What `/bin/sh` is, e.g. `"dash"`; `None` when unknown."""
         ...
 

@@ -511,6 +511,17 @@ class TestTheInstructionsNameTheWorkspacesCommands:
 
         assert said == "Commands run under /bin/sh (dash), not bash."
 
+    @pytest.mark.parametrize(
+        ("shell", "said"),
+        [
+            ("dash", "Commands run under /bin/sh (dash), not bash."),
+            ("busybox", "Commands run under /bin/sh (BusyBox ash), not bash."),
+            ("bash", "Commands run under /bin/sh (bash)."),
+        ],
+    )
+    def test_each_shell_is_described(self, shell, said):
+        assert self._said(ConsoleCapability(), Workspace(DeclaringBackend([], shell=shell))) == said
+
     def test_missing_alone_still_says_the_utilities_are_there(self):
         said = self._said(ConsoleCapability(), Workspace(DeclaringBackend([], missing=["bash"])))
 

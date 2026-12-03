@@ -49,6 +49,7 @@ from pydantic_ai_backends.toolsets.console import (
     get_console_system_prompt,
 )
 from pydantic_ai_backends.toolsets.descriptions import DEFAULT_PROFILE, Profile, ToolText
+from pydantic_ai_backends.types import Shell
 
 TOOL_OPERATIONS: dict[str, PermissionOperation] = {
     "ls": "ls",
@@ -75,6 +76,13 @@ Every built-in runtime has them, BusyBox ones included, and a test holds each
 built image to it. Listing a few is enough to say "the usual tools are here";
 listing all of them would be several hundred names.
 """
+
+SHELL_LINES: dict[Shell, str] = {
+    "dash": "Commands run under /bin/sh (dash), not bash.",
+    "busybox": "Commands run under /bin/sh (BusyBox ash), not bash.",
+    "bash": "Commands run under /bin/sh (bash).",
+}
+"""What the instructions say for each `Shell`; only a non-bash one warrants the warning."""
 
 MUTATING_TOOLS = frozenset({"write_file", "edit_file", "hashline_edit", "execute"})
 """Tools a read-only workspace refuses, so they are not offered on one."""
@@ -263,8 +271,8 @@ class ConsoleCapability(AbstractCapability[Any]):
         return "\n".join(lines)
 
     @staticmethod
-    def _shell_line(shell: str) -> str:
-        return f"Commands run under /bin/sh ({shell}), not bash."
+    def _shell_line(shell: Shell) -> str:
+        return SHELL_LINES[shell]
 
     async def prepare_tools(
         self,

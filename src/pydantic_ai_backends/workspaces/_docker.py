@@ -18,7 +18,7 @@ from pydantic_ai.workspaces import WorkspaceBackend, WorkspaceRef
 from pydantic_ai_backends.backends.docker._client import docker_client
 from pydantic_ai_backends.backends.docker.sandbox import REATTACHABLE_STATUSES, DockerSandbox
 from pydantic_ai_backends.protocol import SandboxUnavailableError
-from pydantic_ai_backends.types import RuntimeConfig
+from pydantic_ai_backends.types import RuntimeConfig, Shell
 from pydantic_ai_backends.workspaces._container import ContainerWorkspaceBackend, RunnerSandbox
 
 DOCKER_PROVIDER = "docker"
@@ -98,11 +98,11 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         container_name: str | None = None,
         commands: Sequence[str] = (),
         missing_commands: Sequence[str] = (),
-        shell: str | None = None,
+        shell: Shell | None = None,
     ) -> None:
         self._commands = tuple(commands)
         self._missing_commands = tuple(missing_commands)
-        self._shell = shell
+        self._shell: Shell | None = shell
 
         async def open_container(name: str | None) -> tuple[str, RunnerSandbox]:
             if container_name is not None and name is None:
@@ -140,7 +140,7 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         return self._missing_commands
 
     @property
-    def shell(self) -> str | None:
+    def shell(self) -> Shell | None:
         """What `/bin/sh` is per the container's runtime; `None` without one."""
         return self._shell
 
