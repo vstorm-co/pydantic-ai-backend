@@ -89,3 +89,15 @@ class Raising:
 async def call(toolset: Any, tool: str, context: RunContext[Any], **args: Any) -> Any:
     """Invoke one registered tool function directly."""
     return await toolset.tools[tool].function_schema.function(context, **args)
+
+
+class DeclaringBackend(LocalWorkspaceBackend):
+    """A local directory whose backend declares the commands it provides."""
+
+    def __init__(self, commands: Sequence[str], path: Path | None = None) -> None:
+        super().__init__(path or Path.cwd())
+        self._commands = list(commands)
+
+    @property
+    def commands(self) -> Sequence[str]:
+        return self._commands

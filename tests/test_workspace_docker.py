@@ -26,9 +26,10 @@ from pydantic_ai.workspaces import (
 )
 
 from pydantic_ai_backends.backends.docker import _exec
+from pydantic_ai_backends.backends.docker.runtimes import BUILTIN_RUNTIMES
 from pydantic_ai_backends.backends.docker.sandbox import DockerSandbox
-from pydantic_ai_backends.protocol import CommandRunner, SandboxUnavailableError
-from pydantic_ai_backends.types import CommandOutcome
+from pydantic_ai_backends.protocol import CommandRunner, DeclaresCommands, SandboxUnavailableError
+from pydantic_ai_backends.types import CommandOutcome, RuntimeConfig
 from pydantic_ai_backends.workspaces import _docker
 from pydantic_ai_backends.workspaces._commands import check_timeout, command_argv, command_result
 from pydantic_ai_backends.workspaces._docker import (
@@ -492,6 +493,17 @@ class TestDockerWorkspace:
         own = capability.get_workspace(ctx, ref=WorkspaceRef(provider="docker", id="x"))
         assert isinstance(own, DockerWorkspaceBackend)
         assert isinstance(capability.get_workspace(ctx, ref=None), DockerWorkspaceBackend)
+
+    def test_the_backend_declares_its_runtimes_tools(self) -> None:
+        coding = DockerWorkspace(runtime="coding").backend()
+        assert isinstance(coding, DeclaresCommands)
+        assert list(coding.commands) == BUILTIN_RUNTIMES["coding"].tools
+
+        custom = RuntimeConfig(name="mine", image="mine:1", tools=["make"])
+        assert list(DockerWorkspace(runtime=custom).backend().commands) == ["make"]
+
+    def test_a_bare_image_declares_nothing(self) -> None:
+        assert list(DockerWorkspace(image="alpine:3.20").backend().commands) == []
 
     def test_deferred_loading_is_refused(self) -> None:
         with pytest.raises(UserError, match="defer_loading"):

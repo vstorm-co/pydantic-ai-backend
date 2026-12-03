@@ -183,6 +183,16 @@ class RuntimeConfig(BaseModel):
     packages: list[str] = []
     """Packages to install (e.g., ["pandas", "numpy", "matplotlib"])."""
 
+    tools: list[str] = []
+    """Commands the image provides, as a model would type them (e.g. `["git", "rg"]`).
+
+    Not package names: Debian's `fd-find` and `procps` are `fd` and `ps` here.
+    Nothing installs from this list. It records what `image`, `setup_commands`
+    and `packages` put on `PATH`, so `ConsoleCapability` can tell the model what
+    it may run instead of leaving it to probe with `which`. An empty list says
+    nothing, and the instructions then say nothing either.
+    """
+
     package_manager: Literal["pip", "npm", "apt", "cargo"] = "pip"
     """Package manager to use for installation."""
 

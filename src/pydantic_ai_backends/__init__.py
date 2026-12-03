@@ -26,7 +26,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from pydantic_ai_backends.backends.state import StateBackend
-from pydantic_ai_backends.protocol import CommandRunner, SandboxProbeError, SandboxUnavailableError
+from pydantic_ai_backends.protocol import (
+    CommandRunner,
+    DeclaresCommands,
+    SandboxProbeError,
+    SandboxUnavailableError,
+)
 from pydantic_ai_backends.types import (
     CommandOutcome,
     FileData,
@@ -231,6 +236,7 @@ __all__ = [
     "ConsoleCapability",
     "ConsoleToolset",
     "DaytonaWorkspace",
+    "DeclaresCommands",
     "DaytonaWorkspaceBackend",
     "DockerSandbox",
     "DockerWorkspace",

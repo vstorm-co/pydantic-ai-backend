@@ -51,6 +51,7 @@ BUILTIN_RUNTIMES: dict[str, RuntimeConfig] = {
     "coding": RuntimeConfig(
         name="coding",
         description="Python with git, ripgrep, fd, jq and uv — the runtime for working on code",
+        tools=["git", "rg", "fd", "jq", "uv", "curl", "less", "ps", "python", "pip"],
         base_image="python:3.12-slim",
         setup_commands=[
             f"apt-get update && apt-get install -y --no-install-recommends {CODING_TOOLS} "
@@ -72,6 +73,7 @@ BUILTIN_RUNTIMES: dict[str, RuntimeConfig] = {
     "polyglot": RuntimeConfig(
         name="polyglot",
         description="Python and Node together, with curl and git — installs more on demand",
+        tools=["python", "pip", "node", "npm", "npx", "git", "curl"],
         base_image="python:3.12-slim",
         setup_commands=[
             # One layer: apt's lists are large and there is no reason to keep them
@@ -94,47 +96,55 @@ BUILTIN_RUNTIMES: dict[str, RuntimeConfig] = {
     "python-minimal": RuntimeConfig(
         name="python-minimal",
         description="Python 3.12, standard library only",
+        tools=["python", "pip"],
         image="python:3.12-slim",
     ),
     "python-datascience": RuntimeConfig(
         name="python-datascience",
         description="pandas, numpy, matplotlib, scikit-learn, seaborn — needs room",
+        tools=["python", "pip"],
         base_image="python:3.12-slim",
         packages=["pandas", "numpy", "matplotlib", "scikit-learn", "seaborn"],
     ),
     "python-analytics": RuntimeConfig(
         name="python-analytics",
         description="DuckDB and Polars — same work in a third of the memory",
+        tools=["python", "pip"],
         base_image="python:3.12-slim",
         packages=["duckdb", "polars", "pyarrow"],
     ),
     "python-web": RuntimeConfig(
         name="python-web",
         description="FastAPI, Uvicorn, SQLAlchemy, httpx",
+        tools=["python", "pip", "uvicorn"],
         base_image="python:3.12-slim",
         packages=["fastapi", "uvicorn", "sqlalchemy", "httpx"],
     ),
     "python-scraping": RuntimeConfig(
         name="python-scraping",
         description="httpx, BeautifulSoup, lxml and markdownify for fetching pages",
+        tools=["python", "pip"],
         base_image="python:3.12-slim",
         packages=["httpx", "beautifulsoup4", "lxml", "markdownify"],
     ),
     "python-documents": RuntimeConfig(
         name="python-documents",
         description="pypdf, python-docx, openpyxl and Pillow for document work",
+        tools=["python", "pip"],
         base_image="python:3.12-slim",
         packages=["pypdf", "python-docx", "openpyxl", "pillow"],
     ),
     "node-minimal": RuntimeConfig(
         name="node-minimal",
         description="Node.js 24, no extra packages",
+        tools=["node", "npm", "npx"],
         image="node:24-slim",
         work_dir=NODE_WORK_DIR,
     ),
     "node-typescript": RuntimeConfig(
         name="node-typescript",
         description="TypeScript with tsx and Vitest",
+        tools=["node", "npm", "npx"],
         base_image="node:24-slim",
         packages=["typescript", "tsx", "vitest"],
         package_manager="npm",
@@ -143,6 +153,7 @@ BUILTIN_RUNTIMES: dict[str, RuntimeConfig] = {
     "node-react": RuntimeConfig(
         name="node-react",
         description="TypeScript, Vite and React",
+        tools=["node", "npm", "npx"],
         base_image="node:24-slim",
         packages=["typescript", "vite", "react", "react-dom", "@types/react"],
         package_manager="npm",
@@ -151,30 +162,35 @@ BUILTIN_RUNTIMES: dict[str, RuntimeConfig] = {
     "bun": RuntimeConfig(
         name="bun",
         description="Bun, with its own bundler, test runner and package manager",
+        tools=["bun"],
         image="oven/bun:1-slim",
         work_dir=NODE_WORK_DIR,
     ),
     "deno": RuntimeConfig(
         name="deno",
         description="Deno, TypeScript-first with no install step",
+        tools=["deno"],
         image="denoland/deno:alpine",
         work_dir=NODE_WORK_DIR,
     ),
     "go": RuntimeConfig(
         name="go",
         description="Go toolchain",
+        tools=["go"],
         image="golang:1.23-alpine",
         work_dir="/src",
     ),
     "rust": RuntimeConfig(
         name="rust",
         description="Rust toolchain with cargo",
+        tools=["cargo", "rustc"],
         image="rust:1-slim",
         work_dir="/src",
     ),
     "browser": RuntimeConfig(
         name="browser",
         description="Private Chromium with a loopback debugger and virtual display",
+        tools=["python", "pip", "chromium", "Xvfb", "ps"],
         base_image="python:3.12-slim",
         setup_commands=[
             "apt-get update && apt-get install -y --no-install-recommends "
@@ -186,6 +202,7 @@ BUILTIN_RUNTIMES: dict[str, RuntimeConfig] = {
     "desktop": RuntimeConfig(
         name="desktop",
         description="Linux desktop with Firefox and native screen/input tools",
+        tools=["python", "pip", "firefox-esr", "xdotool", "scrot", "Xvfb", "ps"],
         base_image="python:3.12-slim",
         setup_commands=[
             "apt-get update && apt-get install -y --no-install-recommends "

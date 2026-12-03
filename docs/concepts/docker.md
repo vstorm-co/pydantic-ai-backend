@@ -87,6 +87,33 @@ while `ripgrep`, `fd`, `jq`, `less` and `procps` come to 4.3 MB between them.
 5–7× faster than pip on the same package set. What is deliberately absent is
 `build-essential`: 94 MB to compile wheels that manylinux already ships built.
 
+### Telling the model what it can run
+
+Each runtime's `tools` lists the commands its image provides, as a model would
+type them — `rg` and `fd`, not Debian's `ripgrep` and `fd-find`. `ConsoleCapability`
+reads it from the run's workspace and adds one line to its instructions, so the
+model does not spend turns probing with `which`:
+
+```text
+Available commands: git, rg, fd, jq, uv, curl, less, ps, python, pip.
+```
+
+The line is left out when the workspace declares nothing, is read-only, or
+`execute` is not offered. A custom runtime declares its own:
+
+```python
+runtime = RuntimeConfig(
+    name="ml-env",
+    base_image="python:3.12-slim",
+    packages=["torch", "transformers"],
+    tools=["python", "pip", "git"],
+)
+```
+
+`tools` installs nothing: it records what `image`, `setup_commands` and
+`packages` put on `PATH`. A workspace backend of your own can declare commands
+the same way by implementing `DeclaresCommands` — a `commands` property.
+
 ### What every sandbox gets, whatever its runtime
 
 Some settings are applied to the container rather than baked into an image, so

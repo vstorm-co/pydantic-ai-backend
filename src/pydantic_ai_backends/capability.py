@@ -20,7 +20,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,6 +39,8 @@ from pydantic_ai_backends.permissions.types import (
     PermissionOperation,
     PermissionRuleset,
 )
+from pydantic_ai_backends.protocol import DeclaresCommands
+from pydantic_ai_backends.toolsets._ruleset import is_denied
 from pydantic_ai_backends.toolsets.console import (
     DEFAULT_MAX_DOCUMENT_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
@@ -216,9 +218,28 @@ class ConsoleCapability(AbstractCapability[Any]):
         """Return the console toolset."""
         return self._toolset
 
-    def get_instructions(self) -> str:
-        """Return console tool usage instructions."""
-        return get_console_system_prompt(edit_format=self.edit_format)
+    def get_instructions(self) -> list[str | Callable[[RunContext[Any]], str | None]]:
+        """Console tool usage instructions, then the commands the workspace provides."""
+        return [get_console_system_prompt(edit_format=self.edit_format), self._available_commands]
+
+    def _available_commands(self, ctx: RunContext[Any]) -> str | None:
+        """Name the commands the run's workspace declares, when the model can run them.
+
+        Read per run because the workspace is: one capability serves agents on
+        different runtimes. Nothing is said when the workspace declares nothing,
+        or when `execute` is not offered - a list of commands the model cannot
+        run would only invite it to try.
+        """
+        if (
+            not self.include_execute
+            or ctx.workspace.read_only
+            or is_denied(self.permissions, "execute")
+        ):
+            return None
+        backend = ctx.workspace.backend
+        if not isinstance(backend, DeclaresCommands) or not backend.commands:
+            return None
+        return f"Available commands: {', '.join(backend.commands)}."
 
     async def prepare_tools(
         self,

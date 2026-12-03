@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `RuntimeConfig.tools`: the commands a runtime's image provides, as a model types
+  them (`rg`, `fd`, `ps` rather than `ripgrep`, `fd-find`, `procps`). Filled in for
+  every built-in runtime, and checked with `command -v` in each built image.
+- `ConsoleCapability` names the workspace's commands in its instructions
+  ("Available commands: git, rg, …") when the workspace backend implements the new
+  `DeclaresCommands` protocol, as `DockerWorkspace` now does from its runtime.
+  Nothing is added on a read-only workspace or when `execute` is not offered. (#152)
+
+### Changed
+
+- `ConsoleCapability.get_instructions()` returns a list — the static prompt, then
+  a per-run instruction — rather than a single string.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

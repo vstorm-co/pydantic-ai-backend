@@ -17,6 +17,22 @@ if TYPE_CHECKING:
     from pydantic_ai_backends.types import CommandOutcome
 
 
+@runtime_checkable
+class DeclaresCommands(Protocol):
+    """A workspace backend that knows which commands its environment provides.
+
+    `ConsoleCapability` names them in its instructions, so the model does not
+    spend turns finding out with `which`. Known from configuration - a
+    `RuntimeConfig`'s `tools` - so asking costs no I/O and can be done before
+    the environment exists.
+    """
+
+    @property
+    def commands(self) -> Sequence[str]:
+        """Command names a model would type, e.g. `["git", "rg"]`; empty when unknown."""
+        ...
+
+
 class SandboxProbeError(RuntimeError):
     """The provider cannot currently confirm liveness; this does not prove loss."""
 

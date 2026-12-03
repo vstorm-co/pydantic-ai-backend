@@ -8,7 +8,7 @@ from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
-from pydantic_ai.workspaces import ReadOnlyWorkspace
+from pydantic_ai.workspaces import ReadOnlyWorkspace, Workspace
 
 from pydantic_ai_backends.capability import TOOL_OPERATIONS, ConsoleCapability
 from pydantic_ai_backends.permissions.checker import PermissionDeniedError
@@ -18,7 +18,7 @@ from pydantic_ai_backends.permissions.presets import (
     READONLY_RULESET,
 )
 from pydantic_ai_backends.toolsets.console import EXECUTE_TOOLS, create_console_toolset
-from tests.support import call, ctx, document
+from tests.support import DeclaringBackend, call, ctx, document
 
 
 def _make_ctx():
@@ -50,9 +50,9 @@ class TestConsoleCapability:
 
     def test_get_instructions(self):
         cap = ConsoleCapability()
-        instructions = cap.get_instructions()
-        assert isinstance(instructions, str)
-        assert "read_file" in instructions
+        prompt, *_ = cap.get_instructions()
+        assert isinstance(prompt, str)
+        assert "read_file" in prompt
 
     @pytest.mark.anyio
     async def test_agent_runs(self):
@@ -470,3 +470,51 @@ class TestToolsetOptionsReachTheToolset:
 
         assert capability.max_image_bytes == 1024
         assert capability.max_document_bytes == 2048
+
+
+class TestTheInstructionsNameTheWorkspacesCommands:
+    """A model told what it may run does not spend turns probing with `which`."""
+
+    @staticmethod
+    def _said(capability: ConsoleCapability, workspace: Workspace) -> str | None:
+        _, available = capability.get_instructions()
+        assert callable(available)
+        return available(ctx(workspace))
+
+    def test_a_workspace_declaring_commands_has_them_named(self):
+        said = self._said(ConsoleCapability(), Workspace(DeclaringBackend(["git", "rg", "fd"])))
+
+        assert said == "Available commands: git, rg, fd."
+
+    def test_nothing_is_said_when_nothing_is_declared(self):
+        assert self._said(ConsoleCapability(), Workspace(DeclaringBackend([]))) is None
+        assert self._said(ConsoleCapability(), document()) is None
+
+    @pytest.mark.parametrize(
+        "capability",
+        [
+            ConsoleCapability(include_execute=False),
+            ConsoleCapability(permissions=READONLY_RULESET),
+        ],
+    )
+    def test_nothing_is_said_when_the_model_cannot_run_them(self, capability):
+        assert self._said(capability, Workspace(DeclaringBackend(["git"]))) is None
+
+    def test_nothing_is_said_on_a_read_only_workspace(self):
+        workspace = ReadOnlyWorkspace(Workspace(DeclaringBackend(["git"])))
+
+        assert self._said(ConsoleCapability(), workspace) is None
+
+    async def test_the_agent_sends_them_to_the_model(self):
+        from pydantic_ai.capabilities import AbstractCapability
+        from pydantic_ai.messages import ModelRequest
+
+        class Supplies(AbstractCapability[object]):
+            def get_workspace(self, ctx, *, ref):
+                return DeclaringBackend(["git", "rg"])
+
+        agent = Agent(TestModel(call_tools=[]), capabilities=[Supplies(), ConsoleCapability()])
+        result = await agent.run("Hello")
+
+        request = next(m for m in result.all_messages() if isinstance(m, ModelRequest))
+        assert "Available commands: git, rg." in (request.instructions or "")

@@ -155,6 +155,43 @@ def test_an_npm_runtime_builds_and_its_tools_run(name: str, tools: list[str]):
         client.images.remove(image, force=True)
 
 
+class TestRuntimesDeclareTheirCommands:
+    """`tools` is what a model types, which is not what apt installs."""
+
+    def test_every_built_in_runtime_declares_some(self):
+        for name, runtime in BUILTIN_RUNTIMES.items():
+            assert runtime.tools, name
+
+    def test_coding_names_commands_not_packages(self):
+        tools = BUILTIN_RUNTIMES["coding"].tools
+
+        for command in ("git", "rg", "fd", "jq", "uv", "curl", "less", "ps"):
+            assert command in tools, command
+        for package in ("ripgrep", "fd-find", "procps", "ca-certificates"):
+            assert package not in tools, package
+
+    def test_a_custom_runtime_declares_nothing_by_default(self):
+        assert RuntimeConfig(name="mine", image="mine:1").tools == []
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("name", sorted(BUILTIN_RUNTIMES))
+def test_a_runtimes_declared_commands_are_on_its_path(name: str):
+    """A declared command the image lacks would send the model after it anyway."""
+    docker = pytest.importorskip("docker")
+    from pydantic_ai_backends.backends.docker._image import resolve_image
+
+    runtime = BUILTIN_RUNTIMES[name]
+    client = docker.from_env()
+    image = resolve_image(client, runtime, "")
+    script = " && ".join(f"command -v {tool}" for tool in runtime.tools)
+    try:
+        client.containers.run(image, ["sh", "-c", script], remove=True)
+    finally:
+        if runtime.image is None:
+            client.images.remove(image, force=True)
+
+
 class TestGetRuntime:
     """Tests for get_runtime function."""
 
