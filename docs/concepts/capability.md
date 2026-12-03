@@ -158,3 +158,7 @@ running `find` and `grep`, and `execute` answers with the workspace's refusal.
   See [Hashline Edit Format](console-toolset.md#hashline-edit-format).
 - **Workspaces** — the environment comes from a workspace capability; see
   [Workspaces](workspaces.md).
+- **File events** — with Pydantic AI Harness installed, the file tools emit its
+  `FileReadEvent` and `FileWrittenEvent`, which `ReportStaleFiles` tracks; shell
+  commands run through `execute` emit none. See
+  [File Events](console-toolset.md#file-events).
