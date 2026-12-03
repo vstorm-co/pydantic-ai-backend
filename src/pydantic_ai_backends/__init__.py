@@ -33,12 +33,13 @@ from pydantic_ai_backends.protocol import (
     SandboxUnavailableError,
 )
 from pydantic_ai_backends.types import (
+    CommandDeclaration,
     CommandOutcome,
     FileData,
     FileInfo,
     RuntimeConfig,
     SandboxUsage,
-    Shell,
+    ShellType,
 )
 
 if TYPE_CHECKING:
@@ -97,7 +98,9 @@ if TYPE_CHECKING:
         ConsoleToolset,
         EditFormat,
         create_console_toolset,
+        get_available_commands_prompt,
         get_console_system_prompt,
+        render_command_declaration,
     )
     from pydantic_ai_backends.toolsets.descriptions import TOOL_TEXT, Profile, ToolText
     from pydantic_ai_backends.workspaces import (
@@ -153,7 +156,9 @@ _LAZY_MODULES: dict[str, tuple[str, ...]] = {
         "READ_FILE_DESCRIPTION",
         "WRITE_FILE_DESCRIPTION",
         "create_console_toolset",
+        "get_available_commands_prompt",
         "get_console_system_prompt",
+        "render_command_declaration",
     ),
     "pydantic_ai_backends.toolsets.descriptions": ("TOOL_TEXT", "Profile", "ToolText"),
     "pydantic_ai_backends.capability": ("ConsoleCapability",),
@@ -226,6 +231,7 @@ __all__ = [
     "WRITE_FILE_DESCRIPTION",
     "AskCallback",
     "AskFallback",
+    "CommandDeclaration",
     "CommandOutcome",
     "CommandRunner",
     "ConfinedWorkspace",
@@ -237,8 +243,8 @@ __all__ = [
     "ConsoleCapability",
     "ConsoleToolset",
     "DaytonaWorkspace",
-    "DeclaresCommands",
     "DaytonaWorkspaceBackend",
+    "DeclaresCommands",
     "DockerSandbox",
     "DockerWorkspace",
     "DockerWorkspaceBackend",
@@ -262,8 +268,8 @@ __all__ = [
     "SandboxFactory",
     "SandboxProbeError",
     "SandboxUnavailableError",
-    "Shell",
     "SandboxUsage",
+    "ShellType",
     "SandboxdWorkspace",
     "SandboxdWorkspaceBackend",
     "SessionManager",
@@ -280,7 +286,9 @@ __all__ = [
     "create_console_toolset",
     "create_ruleset",
     "format_hashline_output",
+    "get_available_commands_prompt",
     "get_console_system_prompt",
+    "render_command_declaration",
     "get_runtime",
     "line_hash",
 ]

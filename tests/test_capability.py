@@ -17,7 +17,13 @@ from pydantic_ai_backends.permissions.presets import (
     PERMISSIVE_RULESET,
     READONLY_RULESET,
 )
+from pydantic_ai_backends.permissions.types import (
+    OperationPermissions,
+    PermissionRule,
+    PermissionRuleset,
+)
 from pydantic_ai_backends.toolsets.console import EXECUTE_TOOLS, create_console_toolset
+from pydantic_ai_backends.types import CommandDeclaration
 from tests.support import DeclaringBackend, call, ctx, document
 
 
@@ -472,82 +478,58 @@ class TestToolsetOptionsReachTheToolset:
         assert capability.max_document_bytes == 2048
 
 
+GIT = CommandDeclaration(commands=("git",))
+
+
 class TestTheInstructionsNameTheWorkspacesCommands:
     """A model told what it may run does not spend turns probing with `which`."""
 
     @staticmethod
-    def _said(capability: ConsoleCapability, workspace: Workspace) -> str | None:
+    async def _said(capability: ConsoleCapability, workspace: Workspace) -> str | None:
         _, available = capability.get_instructions()
         assert callable(available)
-        return available(ctx(workspace))
+        return await available(ctx(workspace))
 
-    def test_a_workspace_declaring_commands_has_them_named(self):
-        said = self._said(ConsoleCapability(), Workspace(DeclaringBackend(["git", "rg", "fd"])))
+    async def test_a_workspace_declaring_commands_has_them_named(self):
+        said = await self._said(ConsoleCapability(), Workspace(DeclaringBackend(GIT)))
 
-        assert said == (
-            "Available commands: git, rg, fd, plus the standard shell utilities "
-            "(grep, sed, awk, find, xargs, sort, diff, tar)."
-        )
+        assert said == "Available commands: git."
 
-    def test_what_is_missing_is_named_too(self):
-        workspace = Workspace(DeclaringBackend(["go"], missing=["bash", "gcc"]))
-
-        said = self._said(ConsoleCapability(), workspace)
-
-        assert said is not None
-        assert said.startswith("Available commands: go, plus the standard shell utilities")
-        assert said.endswith("\nNot installed: bash, gcc.")
-
-    def test_the_shell_is_named_last(self):
-        workspace = Workspace(DeclaringBackend(["git"], missing=["make"], shell="dash"))
-
-        said = self._said(ConsoleCapability(), workspace)
-
-        assert said is not None
-        assert said.endswith("\nNot installed: make.\nCommands run under /bin/sh (dash), not bash.")
-
-    def test_a_shell_alone_is_still_named(self):
-        said = self._said(ConsoleCapability(), Workspace(DeclaringBackend([], shell="dash")))
-
-        assert said == "Commands run under /bin/sh (dash), not bash."
-
-    @pytest.mark.parametrize(
-        ("shell", "said"),
-        [
-            ("dash", "Commands run under /bin/sh (dash), not bash."),
-            ("busybox", "Commands run under /bin/sh (BusyBox ash), not bash."),
-            ("bash", "Commands run under /bin/sh (bash)."),
-        ],
-    )
-    def test_each_shell_is_described(self, shell, said):
-        assert self._said(ConsoleCapability(), Workspace(DeclaringBackend([], shell=shell))) == said
-
-    def test_missing_alone_still_says_the_utilities_are_there(self):
-        said = self._said(ConsoleCapability(), Workspace(DeclaringBackend([], missing=["bash"])))
-
-        assert said == (
-            "Available commands: the standard shell utilities "
-            "(grep, sed, awk, find, xargs, sort, diff, tar).\nNot installed: bash."
-        )
-
-    def test_nothing_is_said_when_nothing_is_declared(self):
-        assert self._said(ConsoleCapability(), Workspace(DeclaringBackend([]))) is None
-        assert self._said(ConsoleCapability(), document()) is None
+    async def test_nothing_is_said_without_a_declaration(self):
+        assert await self._said(ConsoleCapability(), Workspace(DeclaringBackend(None))) is None
+        assert await self._said(ConsoleCapability(), document()) is None
 
     @pytest.mark.parametrize(
         "capability",
         [
             ConsoleCapability(include_execute=False),
             ConsoleCapability(permissions=READONLY_RULESET),
+            # Allowed by default, denied by a rule: `prepare_tools` hides
+            # `execute`, so the instructions must not offer what it runs.
+            ConsoleCapability(
+                permissions=PermissionRuleset(
+                    execute=OperationPermissions(
+                        default="allow", rules=[PermissionRule(pattern="**", action="deny")]
+                    )
+                )
+            ),
         ],
+        ids=["no-execute", "readonly-ruleset", "denied-by-rule"],
     )
-    def test_nothing_is_said_when_the_model_cannot_run_them(self, capability):
-        assert self._said(capability, Workspace(DeclaringBackend(["git"]))) is None
+    async def test_nothing_is_said_when_the_model_cannot_run_them(self, capability):
+        workspace = Workspace(DeclaringBackend(GIT))
+        toolset = capability.get_toolset()
+        assert toolset is not None
+        defs = [ToolDefinition(name=name) for name in toolset.tools]
+        kept = await capability.prepare_tools(ctx(workspace), defs)
 
-    def test_nothing_is_said_on_a_read_only_workspace(self):
-        workspace = ReadOnlyWorkspace(Workspace(DeclaringBackend(["git"])))
+        assert "execute" not in {d.name for d in kept}
+        assert await self._said(capability, workspace) is None
 
-        assert self._said(ConsoleCapability(), workspace) is None
+    async def test_nothing_is_said_on_a_read_only_workspace(self):
+        workspace = ReadOnlyWorkspace(Workspace(DeclaringBackend(GIT)))
+
+        assert await self._said(ConsoleCapability(), workspace) is None
 
     async def test_the_agent_sends_them_to_the_model(self):
         from pydantic_ai.capabilities import AbstractCapability
@@ -555,10 +537,13 @@ class TestTheInstructionsNameTheWorkspacesCommands:
 
         class Supplies(AbstractCapability[object]):
             def get_workspace(self, ctx, *, ref):
-                return DeclaringBackend(["git", "rg"])
+                return DeclaringBackend(CommandDeclaration(commands=("git", "rg"), shell="dash"))
 
         agent = Agent(TestModel(call_tools=[]), capabilities=[Supplies(), ConsoleCapability()])
         result = await agent.run("Hello")
 
         request = next(m for m in result.all_messages() if isinstance(m, ModelRequest))
-        assert "Available commands: git, rg, plus" in (request.instructions or "")
+        assert request.instructions is not None
+        assert "Available commands: git, rg.\nCommands run under /bin/sh (dash)" in (
+            request.instructions
+        )

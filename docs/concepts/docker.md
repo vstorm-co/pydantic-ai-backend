@@ -89,45 +89,62 @@ while `ripgrep`, `fd`, `jq`, `less` and `procps` come to 4.3 MB between them.
 
 ### Telling the model what it can run
 
-Each runtime's `tools` lists the commands its image provides, as a model would
-type them — `rg` and `fd`, not Debian's `ripgrep` and `fd-find`. `ConsoleCapability`
-reads it from the run's workspace and adds it to its instructions, together with
-`missing_tools` (commands a model would expect that the image lacks), so the
-model does not spend turns probing with `which` or retrying with `bash`:
+A runtime describes its image's commands in three fields, and `ConsoleCapability`
+turns them into instructions, so the model does not spend turns probing with
+`which` or rewriting bash for `sh`:
+
+- **`tools`** — commands the image provides, as a model types them: `rg` and
+  `fd`, not Debian's `ripgrep` and `fd-find`. A runtime that declares any is
+  taken to have the standard shell utilities as well.
+- **`missing_tools`** — commands a model would expect that the image lacks.
+- **`shell`** — what `/bin/sh` is, a `ShellType`: `"dash"`, `"busybox"` or
+  `"bash"`. Commands run under `/bin/sh -c`, which is dash on the Debian-based
+  images even where bash is installed, and BusyBox ash on `deno` and `go`. Most
+  bash-isms then fail with an error the model can read, but `{1..3}` stays
+  literal and `echo -e` prints its `-e`, with nothing to say so.
+
+For the `coding` runtime the model is told:
 
 ```text
 Available commands: git, rg, fd, jq, uv, curl, less, ps, python, pip, plus the standard shell utilities (grep, sed, awk, find, xargs, sort, diff, tar).
 Not installed: gcc, make, patch, unzip, wget.
-Commands run under /bin/sh (dash), not bash.
+Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
 ```
 
-The standard utilities are present in every built-in image (BusyBox ones on
-`deno` and `go`), so they are named as a group rather than listed: each image
-has several hundred commands on `PATH`. `deno` and `go` are Alpine images
-without `bash`, and say so.
+The standard utilities are named as a group because each image has several
+hundred commands on `PATH`; one declared missing is left out of the group.
+Nothing is said when the workspace declares nothing, is read-only, or `execute`
+is not offered — by `include_execute` or by the permission ruleset.
 
-The last line comes from `shell`. Commands run under `/bin/sh -c`, which is dash
-on the Debian-based images even where bash is installed, and BusyBox ash on
-`deno` and `go`. It is a `Shell`: `"dash"`, `"busybox"` or `"bash"`. Most bash-isms then fail with an error the model can read, but
-`{1..3}` stays literal and `echo -e` prints its `-e`, with nothing to say so.
-
-The line is left out when the workspace declares nothing, is read-only, or
-`execute` is not offered. A custom runtime declares its own:
+A custom runtime declares its own. None of the three fields installs anything,
+or is part of the image's identity: they record what `image`, `setup_commands`
+and `packages` put on `PATH`, and correcting one does not rebuild the image.
 
 ```python
 runtime = RuntimeConfig(
-    name="ml-env",
+    name="api-client",
     base_image="python:3.12-slim",
-    packages=["torch", "transformers"],
+    setup_commands=[
+        "apt-get update && apt-get install -y --no-install-recommends git "
+        "&& rm -rf /var/lib/apt/lists/*",
+    ],
+    packages=["httpx"],
     tools=["python", "pip", "git"],
-    missing_tools=["gcc"],
+    missing_tools=["gcc", "curl"],
     shell="dash",
 )
 ```
 
-Neither field installs anything: they record what `image`, `setup_commands` and
-`packages` put on `PATH`. A workspace backend of your own can declare commands
-the same way by implementing `DeclaresCommands` — `commands`, `missing_commands` and `shell` properties.
+A container is described only when it runs the configured runtime's image. A
+workspace reattached to a container created under a different runtime — a ref
+from an earlier run, or a `container_name` that already exists — says nothing
+rather than describe the wrong image.
+
+A workspace backend of your own can do the same by implementing
+`DeclaresCommands`: one async `command_declaration()` returning a
+`CommandDeclaration`. An agent that assembles its own instructions rather than
+using `ConsoleCapability` gets the same text from
+`await get_available_commands_prompt(ctx.workspace)`.
 
 ### What every sandbox gets, whatever its runtime
 

@@ -145,12 +145,37 @@ class GrepMatch(TypedDict):
     line: str
 
 
-Shell = Literal["bash", "dash", "busybox"]
+ShellType = Literal["bash", "dash", "busybox"]
 """What `/bin/sh` resolves to in an image, named by the binary it links to.
 
 `"dash"` on Debian and Ubuntu, `"busybox"` (its ash) on Alpine, `"bash"` where
 `/bin/sh` is bash itself, as on Fedora and RHEL.
 """
+
+
+@dataclass(frozen=True)
+class CommandDeclaration:
+    """What a workspace's environment provides to run, as configured rather than probed.
+
+    Returned by :meth:`~pydantic_ai_backends.protocol.DeclaresCommands.command_declaration`
+    and rendered into the model's instructions by
+    :func:`~pydantic_ai_backends.toolsets.console.get_available_commands_prompt`.
+    """
+
+    commands: tuple[str, ...] = ()
+    """Command names a model would type, e.g. `("git", "rg")`."""
+
+    missing: tuple[str, ...] = ()
+    """Commands a model would expect that the environment lacks, e.g. `("bash",)`."""
+
+    shell: ShellType | None = None
+    """What `/bin/sh` is; `None` when unknown."""
+
+    standard_utilities: bool = False
+    """Whether the standard shell utilities (`grep`, `sed`, ...) are there as well.
+
+    Said alongside `commands`, less any of them in `missing`.
+    """
 
 
 class RuntimeConfig(BaseModel):
@@ -199,15 +224,9 @@ class RuntimeConfig(BaseModel):
     and `packages` put on `PATH`, so `ConsoleCapability` can tell the model what
     it may run instead of leaving it to probe with `which`. The standard shell
     utilities (`grep`, `sed`, `find`, ...) are assumed and need not be listed.
-    """
 
-    shell: Shell | None = None
-    """What `/bin/sh` is in the image: `"dash"`, `"busybox"` or `"bash"`.
-
-    Commands run under `/bin/sh -c`, which on Debian is dash even where bash is
-    installed. Most bash-isms then fail loudly (`[[: not found`), but some give
-    wrong output with no error - `{1..3}` stays literal and `echo -e` prints the
-    `-e` - so `ConsoleCapability` names the shell. `None` says nothing.
+    None of `tools`, `missing_tools` or `shell` is part of the image's identity:
+    correcting one does not rebuild it.
     """
 
     missing_tools: list[str] = []
@@ -216,6 +235,18 @@ class RuntimeConfig(BaseModel):
     Only the ones worth saying: an Alpine image has no `bash`, a slim one no
     `ps` or `gcc`, and a model that is not told reaches for them anyway, then
     spends a turn on the error. `ConsoleCapability` names them as not installed.
+
+    A runtime that declares `tools` is taken to have the standard shell
+    utilities too (`grep`, `sed`, `find`, ...); name any it lacks here.
+    """
+
+    shell: ShellType | None = None
+    """What `/bin/sh` is in the image: `"dash"`, `"busybox"` or `"bash"`.
+
+    Commands run under `/bin/sh -c`, which on Debian is dash even where bash is
+    installed. Most bash-isms then fail loudly (`[[: not found`), but some give
+    wrong output with no error - `{1..3}` stays literal and `echo -e` prints the
+    `-e` - so `ConsoleCapability` names the shell. `None` says nothing.
     """
 
     package_manager: Literal["pip", "npm", "apt", "cargo"] = "pip"

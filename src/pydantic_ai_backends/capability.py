@@ -20,7 +20,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,17 +39,15 @@ from pydantic_ai_backends.permissions.types import (
     PermissionOperation,
     PermissionRuleset,
 )
-from pydantic_ai_backends.protocol import DeclaresCommands
-from pydantic_ai_backends.toolsets._ruleset import is_denied
 from pydantic_ai_backends.toolsets.console import (
     DEFAULT_MAX_DOCUMENT_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
     EditFormat,
     create_console_toolset,
+    get_available_commands_prompt,
     get_console_system_prompt,
 )
 from pydantic_ai_backends.toolsets.descriptions import DEFAULT_PROFILE, Profile, ToolText
-from pydantic_ai_backends.types import Shell
 
 TOOL_OPERATIONS: dict[str, PermissionOperation] = {
     "ls": "ls",
@@ -68,21 +66,6 @@ PATH_OPERATIONS: set[PermissionOperation] = {"read", "write", "edit"}
 
 COMMAND_OPERATIONS: set[PermissionOperation] = {"execute"}
 """Operations checked per command, taken from the call's `command` argument."""
-
-STANDARD_UTILITIES = ("grep", "sed", "awk", "find", "xargs", "sort", "diff", "tar")
-"""Named alongside a workspace's declared commands, as examples of what any image has.
-
-Every built-in runtime has them, BusyBox ones included, and a test holds each
-built image to it. Listing a few is enough to say "the usual tools are here";
-listing all of them would be several hundred names.
-"""
-
-SHELL_LINES: dict[Shell, str] = {
-    "dash": "Commands run under /bin/sh (dash), not bash.",
-    "busybox": "Commands run under /bin/sh (BusyBox ash), not bash.",
-    "bash": "Commands run under /bin/sh (bash).",
-}
-"""What the instructions say for each `Shell`; only a non-bash one warrants the warning."""
 
 MUTATING_TOOLS = frozenset({"write_file", "edit_file", "hashline_edit", "execute"})
 """Tools a read-only workspace refuses, so they are not offered on one."""
@@ -234,45 +217,28 @@ class ConsoleCapability(AbstractCapability[Any]):
         """Return the console toolset."""
         return self._toolset
 
-    def get_instructions(self) -> list[str | Callable[[RunContext[Any]], str | None]]:
-        """Console tool usage instructions, then the commands the workspace provides."""
+    def get_instructions(self) -> list[str | Callable[[RunContext[Any]], Awaitable[str | None]]]:
+        """Console tool usage instructions, then the commands the workspace provides.
+
+        A list since the commands are read per run: the second item is
+        :func:`~pydantic_ai_backends.toolsets.console.get_available_commands_prompt`
+        behind this capability's own checks. A subclass that wants the static
+        text alone calls `get_console_system_prompt(edit_format=...)`.
+        """
         return [get_console_system_prompt(edit_format=self.edit_format), self._available_commands]
 
-    def _available_commands(self, ctx: RunContext[Any]) -> str | None:
+    async def _available_commands(self, ctx: RunContext[Any]) -> str | None:
         """Name the commands the run's workspace declares, when the model can run them.
 
-        Read per run because the workspace is: one capability serves agents on
-        different runtimes. Nothing is said when the workspace declares nothing,
-        or when `execute` is not offered - a list of commands the model cannot
-        run would only invite it to try.
+        Nothing is said when `execute` is not offered - by `include_execute` or
+        by the ruleset, decided exactly as `prepare_tools` decides it - since a
+        list of commands the model cannot run would only invite it to try.
         """
-        if (
-            not self.include_execute
-            or ctx.workspace.read_only
-            or is_denied(self.permissions, "execute")
-        ):
+        if not self.include_execute:
             return None
-        backend = ctx.workspace.backend
-        if not isinstance(backend, DeclaresCommands):
+        if self._checker is not None and self._checker.check_sync("execute", "*") == "deny":
             return None
-        commands, missing = list(backend.commands), list(backend.missing_commands)
-        if not commands and not missing:
-            return None if backend.shell is None else self._shell_line(backend.shell)
-        utilities = f"the standard shell utilities ({', '.join(STANDARD_UTILITIES)})"
-        lines = [
-            f"Available commands: {', '.join(commands)}, plus {utilities}."
-            if commands
-            else f"Available commands: {utilities}."
-        ]
-        if missing:
-            lines.append(f"Not installed: {', '.join(missing)}.")
-        if backend.shell is not None:
-            lines.append(self._shell_line(backend.shell))
-        return "\n".join(lines)
-
-    @staticmethod
-    def _shell_line(shell: Shell) -> str:
-        return SHELL_LINES[shell]
+        return await get_available_commands_prompt(ctx.workspace)
 
     async def prepare_tools(
         self,

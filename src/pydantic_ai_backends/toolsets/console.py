@@ -20,6 +20,7 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.toolsets import FunctionToolset
 from pydantic_ai.workspaces import Workspace
 
+from pydantic_ai_backends.protocol import DeclaresCommands
 from pydantic_ai_backends.toolsets import _failures, _guard, _ruleset, _tracking
 from pydantic_ai_backends.toolsets._content import (
     DEFAULT_MAX_DOCUMENT_BYTES as DEFAULT_MAX_DOCUMENT_BYTES,
@@ -89,6 +90,7 @@ from pydantic_ai_backends.types import GrepMatch
 if TYPE_CHECKING:
     from pydantic_ai_backends.permissions.checker import AskCallback, AskFallback
     from pydantic_ai_backends.permissions.types import PermissionRuleset
+    from pydantic_ai_backends.types import CommandDeclaration, ShellType
 
 EditFormat = Literal["str_replace", "hashline"]
 """Supported file-editing formats for the console toolset."""
@@ -630,6 +632,67 @@ def get_console_system_prompt(edit_format: EditFormat = "str_replace") -> str:
     if edit_format == "hashline":
         return HASHLINE_CONSOLE_PROMPT
     return CONSOLE_SYSTEM_PROMPT
+
+
+STANDARD_UTILITIES = ("grep", "sed", "awk", "find", "xargs", "sort", "diff", "tar")
+"""Named alongside declared commands as examples of what is there besides them.
+
+Every built-in runtime has them, BusyBox ones included, and a test holds each
+built image to it. A few are enough to say "the usual tools are here"; all of
+them would be several hundred names.
+"""
+
+_SHELL_NAMES: dict[ShellType, str] = {"dash": "dash", "busybox": "BusyBox ash", "bash": "bash"}
+
+
+def render_command_declaration(declaration: CommandDeclaration) -> str | None:
+    """The instruction text for `declaration`; `None` when it says nothing.
+
+    Example output, for the `coding` runtime:
+
+    ```text
+    Available commands: git, rg, ..., plus the standard shell utilities (grep, sed, ...).
+    Not installed: gcc, make, patch, unzip, wget.
+    Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
+    ```
+    """
+    lines: list[str] = []
+    missing = set(declaration.missing)
+    if declaration.commands:
+        line = f"Available commands: {', '.join(declaration.commands)}"
+        utilities = [u for u in STANDARD_UTILITIES if u not in missing]
+        if declaration.standard_utilities and utilities:
+            line += f", plus the standard shell utilities ({', '.join(utilities)})"
+        lines.append(line + ".")
+    if declaration.missing:
+        lines.append(f"Not installed: {', '.join(declaration.missing)}.")
+    if declaration.shell is not None:
+        line = f"Commands run under /bin/sh ({_SHELL_NAMES[declaration.shell]})"
+        if declaration.shell != "bash":
+            line += ", not bash"
+            # Bash is usually installed even where it is not /bin/sh.
+            if "bash" not in missing:
+                line += "; use `bash -c '...'` for bash syntax"
+        lines.append(line + ".")
+    return "\n".join(lines) or None
+
+
+async def get_available_commands_prompt(workspace: Workspace) -> str | None:
+    """Instruction text naming the commands `workspace` provides, or `None`.
+
+    For an agent that assembles its own instructions instead of using
+    `ConsoleCapability`, which adds this itself. Says nothing on a read-only
+    workspace - it runs no commands - or one whose backend does not implement
+    :class:`~pydantic_ai_backends.protocol.DeclaresCommands`. Whether the model
+    is offered `execute` at all is the caller's to check.
+    """
+    if workspace.read_only:
+        return None
+    backend = workspace.backend
+    if not isinstance(backend, DeclaresCommands):
+        return None
+    declaration = await backend.command_declaration()
+    return None if declaration is None else render_command_declaration(declaration)
 
 
 ConsoleToolset = create_console_toolset

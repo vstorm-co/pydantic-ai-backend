@@ -86,6 +86,27 @@ in it under the workspace contract.
         - run_command
         - stop_command
 
+### DeclaresCommands
+
+What a workspace backend implements to tell the model which commands its
+environment provides. `DockerWorkspaceBackend` implements it from its runtime.
+
+::: pydantic_ai_backends.protocol.DeclaresCommands
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.types.CommandDeclaration
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.get_available_commands_prompt
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.render_command_declaration
+    options:
+      show_root_heading: true
+
 ### SandboxUnavailableError
 
 ::: pydantic_ai_backends.protocol.SandboxUnavailableError

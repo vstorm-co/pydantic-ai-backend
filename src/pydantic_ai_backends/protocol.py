@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from pydantic_ai_backends.types import CommandOutcome, Shell
+    from pydantic_ai_backends.types import CommandDeclaration, CommandOutcome
 
 
 @runtime_checkable
@@ -22,24 +22,16 @@ class DeclaresCommands(Protocol):
     """A workspace backend that knows which commands its environment provides.
 
     `ConsoleCapability` names them in its instructions, so the model does not
-    spend turns finding out with `which`. Known from configuration - a
-    `RuntimeConfig`'s `tools` - so asking costs no I/O and can be done before
-    the environment exists.
+    spend turns finding out with `which` or retrying bash syntax under `sh`.
     """
 
-    @property
-    def commands(self) -> Sequence[str]:
-        """Command names a model would type, e.g. `["git", "rg"]`; empty when unknown."""
-        ...
+    async def command_declaration(self) -> CommandDeclaration | None:
+        """What the environment provides, or `None` when that is not known.
 
-    @property
-    def missing_commands(self) -> Sequence[str]:
-        """Commands a model would expect that the environment lacks, e.g. `["bash"]`."""
-        ...
-
-    @property
-    def shell(self) -> Shell | None:
-        """What `/bin/sh` is, e.g. `"dash"`; `None` when unknown."""
+        Asked before every model request, so it should be cheap, and must not
+        create the environment. Return `None` rather than a guess: telling the
+        model a command exists when it does not costs more than saying nothing.
+        """
         ...
 
 

@@ -19,7 +19,7 @@ from pydantic_ai.workspaces import (
 )
 
 from pydantic_ai_backends import StateBackend
-from pydantic_ai_backends.types import Shell
+from pydantic_ai_backends.types import CommandDeclaration
 from pydantic_ai_backends.workspaces import StateWorkspaceBackend
 
 
@@ -93,28 +93,11 @@ async def call(toolset: Any, tool: str, context: RunContext[Any], **args: Any) -
 
 
 class DeclaringBackend(LocalWorkspaceBackend):
-    """A local directory whose backend declares the commands it provides."""
+    """A local directory whose backend declares what it provides to run."""
 
-    def __init__(
-        self,
-        commands: Sequence[str],
-        missing: Sequence[str] = (),
-        shell: Shell | None = None,
-        path: Path | None = None,
-    ) -> None:
+    def __init__(self, declaration: CommandDeclaration | None, path: Path | None = None) -> None:
         super().__init__(path or Path.cwd())
-        self._commands = list(commands)
-        self._missing = list(missing)
-        self._shell = shell
+        self.declaration = declaration
 
-    @property
-    def commands(self) -> Sequence[str]:
-        return self._commands
-
-    @property
-    def missing_commands(self) -> Sequence[str]:
-        return self._missing
-
-    @property
-    def shell(self) -> Shell | None:
-        return self._shell
+    async def command_declaration(self) -> CommandDeclaration | None:
+        return self.declaration

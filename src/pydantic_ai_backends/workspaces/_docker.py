@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import re
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 import anyio
@@ -18,7 +18,7 @@ from pydantic_ai.workspaces import WorkspaceBackend, WorkspaceRef
 from pydantic_ai_backends.backends.docker._client import docker_client
 from pydantic_ai_backends.backends.docker.sandbox import REATTACHABLE_STATUSES, DockerSandbox
 from pydantic_ai_backends.protocol import SandboxUnavailableError
-from pydantic_ai_backends.types import RuntimeConfig, Shell
+from pydantic_ai_backends.types import CommandDeclaration, RuntimeConfig
 from pydantic_ai_backends.workspaces._container import ContainerWorkspaceBackend, RunnerSandbox
 
 DOCKER_PROVIDER = "docker"
@@ -57,12 +57,48 @@ def _container_status(name: str) -> str | None:
     return status
 
 
+def _container_image(name: str) -> str | None:
+    """The image the container called `name` was created from; `None` when there is none."""
+    import docker.errors
+
+    try:
+        container = docker_client().containers.get(name)
+    except docker.errors.NotFound:
+        return None
+    config: dict[str, object] = container.attrs.get("Config") or {}
+    image = config.get("Image")
+    return image if isinstance(image, str) else None
+
+
 def _remove_container(name: str) -> None:
     """Remove the container called `name` with everything in it; gone already is fine."""
     import docker.errors
 
     with contextlib.suppress(docker.errors.NotFound):
         docker_client().containers.get(name).remove(force=True)
+
+
+def _declaration(runtime: RuntimeConfig | None) -> CommandDeclaration | None:
+    """What `runtime` says its image provides; `None` when it says nothing."""
+    if runtime is None or not (runtime.tools or runtime.missing_tools or runtime.shell):
+        return None
+    return CommandDeclaration(
+        commands=tuple(runtime.tools),
+        missing=tuple(runtime.missing_tools),
+        shell=runtime.shell,
+        standard_utilities=bool(runtime.tools),
+    )
+
+
+def _runtime_image(runtime: RuntimeConfig | None, image: str | None) -> str | None:
+    """The image a container for `runtime` is created from, as `DockerSandbox` resolves it."""
+    if runtime is not None and runtime.image:
+        return runtime.image
+    if runtime is not None and runtime.base_image:
+        from pydantic_ai_backends.backends.docker._image import image_tag_for
+
+        return image_tag_for(runtime)
+    return image
 
 
 class DockerWorkspaceBackend(ContainerWorkspaceBackend):
@@ -83,10 +119,12 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
             rather than by this class: created under that name on first use
             when it does not exist, attached when it does. A ref naming it must
             still find it there, and no ref reaches any other container.
-        commands: What the container's image provides, from its runtime's
-            `tools`; see :class:`~pydantic_ai_backends.protocol.DeclaresCommands`.
-        missing_commands: What it lacks, from the runtime's `missing_tools`.
-        shell: What `/bin/sh` is in it, from the runtime's `shell`.
+        declaration: What the configured runtime provides, from its `tools`,
+            `missing_tools` and `shell`; see
+            :class:`~pydantic_ai_backends.protocol.DeclaresCommands`.
+        image: The image a new container gets. A container this backend
+            attaches to rather than creates is only described by
+            `declaration` when it was created from this image.
     """
 
     def __init__(
@@ -96,13 +134,13 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         ref: WorkspaceRef | None = None,
         env: Mapping[str, str] | None = None,
         container_name: str | None = None,
-        commands: Sequence[str] = (),
-        missing_commands: Sequence[str] = (),
-        shell: Shell | None = None,
+        declaration: CommandDeclaration | None = None,
+        image: str | None = None,
     ) -> None:
-        self._commands = tuple(commands)
-        self._missing_commands = tuple(missing_commands)
-        self._shell: Shell | None = shell
+        self._declaration = declaration
+        self._image = image
+        self._container_name = container_name
+        self._declaration_checked = False
 
         async def open_container(name: str | None) -> tuple[str, RunnerSandbox]:
             if container_name is not None and name is None:
@@ -129,20 +167,25 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
 
         super().__init__(provider=DOCKER_PROVIDER, opener=open_container, ref=ref, env=env)
 
-    @property
-    def commands(self) -> Sequence[str]:
-        """Commands the container's runtime declares; empty without a runtime."""
-        return self._commands
+    async def command_declaration(self) -> CommandDeclaration | None:
+        """The runtime's declaration, when it describes the container commands reach.
 
-    @property
-    def missing_commands(self) -> Sequence[str]:
-        """Commands the container's runtime declares missing; empty without a runtime."""
-        return self._missing_commands
-
-    @property
-    def shell(self) -> Shell | None:
-        """What `/bin/sh` is per the container's runtime; `None` without one."""
-        return self._shell
+        A new container is created from the configured runtime, so it is
+        described without any I/O. One that already exists - a ref from an
+        earlier run, or a configured `container_name` - may have been created
+        under another runtime, so it is described only if it was created from
+        the same image; a mismatch says nothing rather than something wrong.
+        Checked once per backend.
+        """
+        if self._declaration is None or self._declaration_checked:
+            return self._declaration
+        name = self.ref.id if self.ref is not None else self._container_name
+        if name is not None and self._image is not None:
+            created_from = await anyio.to_thread.run_sync(_container_image, name)
+            if created_from is not None and created_from != self._image:
+                self._declaration = None
+        self._declaration_checked = True
+        return self._declaration
 
 
 @dataclass(kw_only=True)
@@ -240,9 +283,8 @@ class DockerWorkspace(AbstractCapability[object]):
             ref=ref,
             env=self.env,
             container_name=self.container_name,
-            commands=runtime.tools if runtime is not None else (),
-            missing_commands=runtime.missing_tools if runtime is not None else (),
-            shell=runtime.shell if runtime is not None else None,
+            declaration=_declaration(runtime),
+            image=_runtime_image(runtime, self.image),
         )
 
     def _runtime_config(self) -> RuntimeConfig | None:

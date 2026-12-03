@@ -9,25 +9,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `RuntimeConfig.tools`: the commands a runtime's image provides, as a model types
-  them (`rg`, `fd`, `ps` rather than `ripgrep`, `fd-find`, `procps`). Filled in for
-  every built-in runtime, and checked with `command -v` in each built image.
-- `RuntimeConfig.missing_tools`: commands a model would expect that the image lacks,
-  e.g. `bash` on the Alpine-based `deno` and `go`, `ps` and `gcc` on the slim Python
-  images. Also checked against each built image.
-- `RuntimeConfig.shell`: what `/bin/sh` is in the image (`dash` on the Debian-based
-  runtimes, `busybox` on `deno` and `go`), typed as the new `Shell` literal (`"bash" | "dash" | "busybox"`), since commands run under `/bin/sh -c`
-  rather than bash. Checked against each built image.
-- `ConsoleCapability` names the workspace's commands in its instructions
-  ("Available commands: git, rg, …, plus the standard shell utilities (grep, sed, …)",
-  then "Not installed: …" and "Commands run under /bin/sh (dash), not bash.") when the workspace backend implements the new
-  `DeclaresCommands` protocol, as `DockerWorkspace` now does from its runtime.
-  Nothing is added on a read-only workspace or when `execute` is not offered. (#152)
+- Runtimes tell the model what it can run (#152). `RuntimeConfig` gains three
+  fields, filled in for every built-in runtime and checked against each built
+  image by `pytest -m docker`:
+  - `tools`: commands the image provides, as a model types them (`rg`, `fd`,
+    `ps` rather than `ripgrep`, `fd-find`, `procps`).
+  - `missing_tools`: commands a model would expect that the image lacks, e.g.
+    `ps` and `gcc` on the slim Python images, `bash` on `deno` and `go`.
+  - `shell`: what `/bin/sh` is, a new `ShellType` literal
+    (`"bash" | "dash" | "busybox"`). Commands run under `/bin/sh -c`, which is
+    dash on the Debian-based runtimes even where bash is installed.
+
+  None of them is part of the image tag, so no image is rebuilt on upgrade or
+  when one is corrected.
+- `DeclaresCommands` protocol and `CommandDeclaration`: a workspace backend
+  that knows what its environment provides. `DockerWorkspaceBackend` implements
+  it from its runtime, and says nothing for a reattached container created from
+  a different image.
+- `ConsoleCapability` adds the declaration to its instructions, e.g.
+
+  ```text
+  Available commands: git, rg, ..., plus the standard shell utilities (grep, sed, ...).
+  Not installed: gcc, make, patch, unzip, wget.
+  Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
+  ```
+
+  Nothing is added on a read-only workspace or when `execute` is not offered.
+- `get_available_commands_prompt(workspace)` and `render_command_declaration()`,
+  for agents that assemble their own instructions instead of using
+  `ConsoleCapability`.
 
 ### Changed
 
-- `ConsoleCapability.get_instructions()` returns a list — the static prompt, then
-  a per-run instruction — rather than a single string.
+- `ConsoleCapability.get_instructions()` returns a list (the static prompt, then
+  an async per-run instruction) rather than a single string. A subclass that
+  post-processes the text should call `get_console_system_prompt(edit_format=...)`
+  for the static part, and keep the second item to retain the per-run one.
 
 ## [0.3.0] - 2026-11-29
 
