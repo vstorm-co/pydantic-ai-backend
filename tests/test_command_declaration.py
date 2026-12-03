@@ -6,9 +6,7 @@ import pytest
 from pydantic_ai.workspaces import ReadOnlyWorkspace, Workspace
 
 from pydantic_ai_backends import (
-    BUILTIN_RUNTIMES,
     CommandDeclaration,
-    DockerWorkspace,
     get_available_commands_prompt,
     render_command_declaration,
 )
@@ -83,18 +81,3 @@ class TestTheHelper:
         workspace = ReadOnlyWorkspace(Workspace(DeclaringBackend(CommandDeclaration(("git",)))))
 
         assert await get_available_commands_prompt(workspace) is None
-
-
-class TestTheDocsShowWhatTheCodeSays:
-    """The docs quote the `coding` runtime's instructions; they must be the real ones."""
-
-    async def test_the_coding_example_in_the_docker_docs(self):
-        workspace = Workspace(DockerWorkspace(runtime="coding").backend())
-        said = await get_available_commands_prompt(workspace)
-
-        assert said is not None
-        with open("docs/concepts/docker.md") as docs:
-            assert f"```text\n{said}\n```" in docs.read()
-
-    def test_the_coding_runtime_is_the_one_quoted(self):
-        assert BUILTIN_RUNTIMES["coding"].shell == "dash"

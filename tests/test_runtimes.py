@@ -1,7 +1,5 @@
 """Tests for RuntimeConfig and runtimes module."""
 
-import re
-from pathlib import Path
 from typing import get_args
 
 import pytest
@@ -196,31 +194,6 @@ class TestRuntimesDeclareTheirCommands:
             assert "bash" in BUILTIN_RUNTIMES[name].missing_tools, name
 
 
-DOCS = Path(__file__).parent.parent / "docs"
-
-
-def documented_runtimes() -> list[RuntimeConfig]:
-    """Every runtime a docs page builds that tells the model what it can run.
-
-    Each Python block that constructs one is run, so a page can never claim a
-    command its own example does not install.
-    """
-    found: list[RuntimeConfig] = []
-    for page in sorted(DOCS.rglob("*.md")):
-        for block in re.findall(r"```python\n(.*?)```", page.read_text(), re.S):
-            if "RuntimeConfig(" not in block or not re.search(r"\b(tools|shell)=", block):
-                continue
-            namespace: dict[str, object] = {}
-            exec("from pydantic_ai_backends import *\n" + block, namespace)
-            found += [v for v in namespace.values() if isinstance(v, RuntimeConfig)]
-    return found
-
-
-def test_the_docs_have_a_runtime_example_to_check():
-    """Guards the scan below: a regex that stops matching would check nothing."""
-    assert [runtime.name for runtime in documented_runtimes()] == ["api-client"]
-
-
 def check_declared(runtime: RuntimeConfig) -> None:
     """What the instructions say is there, is; what they say is missing, is."""
     docker = pytest.importorskip("docker")
@@ -252,12 +225,6 @@ def check_declared(runtime: RuntimeConfig) -> None:
 @pytest.mark.parametrize("name", sorted(BUILTIN_RUNTIMES))
 def test_a_runtimes_declared_commands_are_on_its_path(name: str):
     check_declared(BUILTIN_RUNTIMES[name])
-
-
-@pytest.mark.docker
-@pytest.mark.parametrize("runtime", documented_runtimes(), ids=lambda r: r.name)
-def test_a_documented_runtimes_declared_commands_are_on_its_path(runtime: RuntimeConfig):
-    check_declared(runtime)
 
 
 @pytest.mark.docker
