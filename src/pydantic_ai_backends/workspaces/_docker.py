@@ -86,6 +86,7 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         commands: What the container's image provides, from its runtime's
             `tools`; see :class:`~pydantic_ai_backends.protocol.DeclaresCommands`.
         missing_commands: What it lacks, from the runtime's `missing_tools`.
+        shell: What `/bin/sh` is in it, from the runtime's `shell`.
     """
 
     def __init__(
@@ -97,9 +98,11 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
         container_name: str | None = None,
         commands: Sequence[str] = (),
         missing_commands: Sequence[str] = (),
+        shell: str | None = None,
     ) -> None:
         self._commands = tuple(commands)
         self._missing_commands = tuple(missing_commands)
+        self._shell = shell
 
         async def open_container(name: str | None) -> tuple[str, RunnerSandbox]:
             if container_name is not None and name is None:
@@ -135,6 +138,11 @@ class DockerWorkspaceBackend(ContainerWorkspaceBackend):
     def missing_commands(self) -> Sequence[str]:
         """Commands the container's runtime declares missing; empty without a runtime."""
         return self._missing_commands
+
+    @property
+    def shell(self) -> str | None:
+        """What `/bin/sh` is per the container's runtime; `None` without one."""
+        return self._shell
 
 
 @dataclass(kw_only=True)
@@ -234,6 +242,7 @@ class DockerWorkspace(AbstractCapability[object]):
             container_name=self.container_name,
             commands=runtime.tools if runtime is not None else (),
             missing_commands=runtime.missing_tools if runtime is not None else (),
+            shell=runtime.shell if runtime is not None else None,
         )
 
     def _runtime_config(self) -> RuntimeConfig | None:

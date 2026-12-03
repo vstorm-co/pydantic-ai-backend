@@ -178,6 +178,10 @@ class TestRuntimesDeclareTheirCommands:
         for name, runtime in BUILTIN_RUNTIMES.items():
             assert not set(runtime.tools) & set(runtime.missing_tools), name
 
+    def test_every_built_in_runtime_names_its_shell(self):
+        for name, runtime in BUILTIN_RUNTIMES.items():
+            assert runtime.shell in ("dash", "busybox ash"), name
+
     def test_alpine_runtimes_say_they_have_no_bash(self):
         """BusyBox `sh` only: a model writing bash-isms there gets an error instead."""
         for name in ("deno", "go"):
@@ -198,6 +202,8 @@ def test_a_runtimes_declared_commands_are_on_its_path(name: str):
     script = " && ".join(
         [f"command -v {tool}" for tool in [*runtime.tools, *STANDARD_UTILITIES]]
         + [f"! command -v {tool}" for tool in runtime.missing_tools]
+        # `busybox ash` -> /bin/sh resolves to .../busybox; `dash` -> .../dash.
+        + [f'readlink -f /bin/sh | grep -q "{(runtime.shell or "").split()[0]}$"']
     )
     try:
         client.containers.run(image, ["sh", "-c", script], remove=True)

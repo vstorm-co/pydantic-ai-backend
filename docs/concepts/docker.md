@@ -98,12 +98,18 @@ model does not spend turns probing with `which` or retrying with `bash`:
 ```text
 Available commands: git, rg, fd, jq, uv, curl, less, ps, python, pip, plus the standard shell utilities (grep, sed, awk, find, xargs, sort, diff, tar).
 Not installed: gcc, make, patch, unzip, wget.
+Commands run under /bin/sh (dash), not bash.
 ```
 
 The standard utilities are present in every built-in image (BusyBox ones on
 `deno` and `go`), so they are named as a group rather than listed: each image
 has several hundred commands on `PATH`. `deno` and `go` are Alpine images
 without `bash`, and say so.
+
+The last line comes from `shell`. Commands run under `/bin/sh -c`, which is dash
+on the Debian-based images even where bash is installed, and BusyBox ash on
+`deno` and `go`. Most bash-isms then fail with an error the model can read, but
+`{1..3}` stays literal and `echo -e` prints its `-e`, with nothing to say so.
 
 The line is left out when the workspace declares nothing, is read-only, or
 `execute` is not offered. A custom runtime declares its own:
@@ -115,12 +121,13 @@ runtime = RuntimeConfig(
     packages=["torch", "transformers"],
     tools=["python", "pip", "git"],
     missing_tools=["gcc"],
+    shell="dash",
 )
 ```
 
 Neither field installs anything: they record what `image`, `setup_commands` and
 `packages` put on `PATH`. A workspace backend of your own can declare commands
-the same way by implementing `DeclaresCommands` — `commands` and `missing_commands` properties.
+the same way by implementing `DeclaresCommands` — `commands`, `missing_commands` and `shell` properties.
 
 ### What every sandbox gets, whatever its runtime
 

@@ -498,6 +498,19 @@ class TestTheInstructionsNameTheWorkspacesCommands:
         assert said.startswith("Available commands: go, plus the standard shell utilities")
         assert said.endswith("\nNot installed: bash, gcc.")
 
+    def test_the_shell_is_named_last(self):
+        workspace = Workspace(DeclaringBackend(["git"], missing=["make"], shell="dash"))
+
+        said = self._said(ConsoleCapability(), workspace)
+
+        assert said is not None
+        assert said.endswith("\nNot installed: make.\nCommands run under /bin/sh (dash), not bash.")
+
+    def test_a_shell_alone_is_still_named(self):
+        said = self._said(ConsoleCapability(), Workspace(DeclaringBackend([], shell="dash")))
+
+        assert said == "Commands run under /bin/sh (dash), not bash."
+
     def test_missing_alone_still_says_the_utilities_are_there(self):
         said = self._said(ConsoleCapability(), Workspace(DeclaringBackend([], missing=["bash"])))
 

@@ -249,7 +249,7 @@ class ConsoleCapability(AbstractCapability[Any]):
             return None
         commands, missing = list(backend.commands), list(backend.missing_commands)
         if not commands and not missing:
-            return None
+            return None if backend.shell is None else self._shell_line(backend.shell)
         utilities = f"the standard shell utilities ({', '.join(STANDARD_UTILITIES)})"
         lines = [
             f"Available commands: {', '.join(commands)}, plus {utilities}."
@@ -258,7 +258,13 @@ class ConsoleCapability(AbstractCapability[Any]):
         ]
         if missing:
             lines.append(f"Not installed: {', '.join(missing)}.")
+        if backend.shell is not None:
+            lines.append(self._shell_line(backend.shell))
         return "\n".join(lines)
+
+    @staticmethod
+    def _shell_line(shell: str) -> str:
+        return f"Commands run under /bin/sh ({shell}), not bash."
 
     async def prepare_tools(
         self,

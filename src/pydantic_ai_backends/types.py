@@ -193,6 +193,15 @@ class RuntimeConfig(BaseModel):
     utilities (`grep`, `sed`, `find`, ...) are assumed and need not be listed.
     """
 
+    shell: str | None = None
+    """What `/bin/sh` is in the image, e.g. `"dash"` or `"busybox ash"`.
+
+    Commands run under `/bin/sh -c`, which on Debian is dash even where bash is
+    installed. Most bash-isms then fail loudly (`[[: not found`), but some give
+    wrong output with no error - `{1..3}` stays literal and `echo -e` prints the
+    `-e` - so `ConsoleCapability` names the shell. `None` says nothing.
+    """
+
     missing_tools: list[str] = []
     """Commands a model would expect here that the image does not have (e.g. `["bash"]`).
 

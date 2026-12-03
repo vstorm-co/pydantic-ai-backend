@@ -499,6 +499,7 @@ class TestDockerWorkspace:
         assert isinstance(coding, DeclaresCommands)
         assert list(coding.commands) == BUILTIN_RUNTIMES["coding"].tools
         assert list(coding.missing_commands) == BUILTIN_RUNTIMES["coding"].missing_tools
+        assert coding.shell == "dash"
 
         custom = RuntimeConfig(name="mine", image="mine:1", tools=["make"], missing_tools=["vi"])
         backend = DockerWorkspace(runtime=custom).backend()
@@ -507,6 +508,7 @@ class TestDockerWorkspace:
     def test_a_bare_image_declares_nothing(self) -> None:
         backend = DockerWorkspace(image="alpine:3.20").backend()
         assert (list(backend.commands), list(backend.missing_commands)) == ([], [])
+        assert backend.shell is None
 
     def test_deferred_loading_is_refused(self) -> None:
         with pytest.raises(UserError, match="defer_loading"):

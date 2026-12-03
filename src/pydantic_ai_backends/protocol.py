@@ -37,6 +37,11 @@ class DeclaresCommands(Protocol):
         """Commands a model would expect that the environment lacks, e.g. `["bash"]`."""
         ...
 
+    @property
+    def shell(self) -> str | None:
+        """What `/bin/sh` is, e.g. `"dash"`; `None` when unknown."""
+        ...
+
 
 class SandboxProbeError(RuntimeError):
     """The provider cannot currently confirm liveness; this does not prove loss."""

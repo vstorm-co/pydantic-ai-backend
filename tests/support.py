@@ -95,11 +95,16 @@ class DeclaringBackend(LocalWorkspaceBackend):
     """A local directory whose backend declares the commands it provides."""
 
     def __init__(
-        self, commands: Sequence[str], missing: Sequence[str] = (), path: Path | None = None
+        self,
+        commands: Sequence[str],
+        missing: Sequence[str] = (),
+        shell: str | None = None,
+        path: Path | None = None,
     ) -> None:
         super().__init__(path or Path.cwd())
         self._commands = list(commands)
         self._missing = list(missing)
+        self._shell = shell
 
     @property
     def commands(self) -> Sequence[str]:
@@ -108,3 +113,7 @@ class DeclaringBackend(LocalWorkspaceBackend):
     @property
     def missing_commands(self) -> Sequence[str]:
         return self._missing
+
+    @property
+    def shell(self) -> str | None:
+        return self._shell
