@@ -58,6 +58,11 @@ daytona = [
     # retain compatible 0.x releases until the adapter is migrated deliberately.
     "daytona>=0.220.0,<1",
 ]
+sandboxplease = [
+    # 0.5.0 is the release `SandboxPleaseWorkspace` was written and live-tested against:
+    # `AsyncSandboxPlease` with streamed `exec` and `files.write`.
+    "sandboxplease>=0.5.0,<1",
+]
 docker = [
     "docker>=7.0",
     "pypdf>=5.1.0",
@@ -146,8 +151,9 @@ markers = [
     "docker: marks tests as requiring Docker (deselect with '-m \"not docker\"')",
     "kubernetes: requires a running kind/k3d cluster (deselect with '-m \"not kubernetes\"')",
     "daytona: creates sandboxes on a Daytona account (deselect with '-m \"not daytona\"')",
+    "sandboxplease: creates sandboxes on a SandboxPlease account (deselect with '-m \"not sandboxplease\"')",
 ]
-addopts = "-m 'not docker and not kubernetes and not daytona'"
+addopts = "-m 'not docker and not kubernetes and not daytona and not sandboxplease'"
 
 # Coverage configuration
 [tool.coverage.run]

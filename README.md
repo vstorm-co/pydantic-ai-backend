@@ -88,6 +88,7 @@ pip install "pydantic-ai-backend[console]"
 pip install "pydantic-ai-backend[workspaces,docker]"      # DockerWorkspace
 pip install "pydantic-ai-backend[workspaces,kubernetes]"  # KubernetesWorkspace
 pip install "pydantic-ai-backend[workspaces,daytona]"     # DaytonaWorkspace
+pip install "pydantic-ai-backend[workspaces,sandboxplease]"  # SandboxPleaseWorkspace
 pip install "pydantic-ai-backend[workspaces]"             # SandboxdWorkspace, StateWorkspace
 
 # The sandbox service itself (install in the service image, not your app)
@@ -185,6 +186,7 @@ agent = Agent(
 | `SandboxdWorkspace` | A container behind the `sandboxd` service | Yes | Containerised apps that must not hold the Docker socket |
 | `KubernetesWorkspace` | A pod, through `pods/exec` | Yes | Sandboxes scheduled by a cluster |
 | `DaytonaWorkspace` | A Daytona sandbox | Yes | Hosted sandboxes |
+| `SandboxPleaseWorkspace` | A [SandboxPlease](https://sandboxplease.com) sandbox, on the provider it routes to | Yes | Hosted sandboxes on several providers through one key |
 
 Pydantic AI ships `LocalWorkspace`, and its harness covers E2B, Modal and Sprites; `ConsoleCapability` works in all of them. Every workspace here is created on first use, attached again by its ref, and never deleted for you. `DockerWorkspace` and `SandboxdWorkspace` pass Pydantic AI's own conformance suite against a real Docker daemon, and `StateWorkspace` passes it in CI.
 

@@ -11,6 +11,7 @@ attaches to the same environment, and never deletes it: `destroy(ref)` does.
 | `SandboxdWorkspace` | A `sandboxd` session, so the agent's process holds no Docker socket | — |
 | `KubernetesWorkspace` | A pod, reached through `pods/exec` | `kubernetes` |
 | `DaytonaWorkspace` | A Daytona sandbox | `daytona` |
+| `SandboxPleaseWorkspace` | A sandbox on a provider SandboxPlease routes to | `sandboxplease` |
 | `StateWorkspace` | A JSON document, files only | — |
 
 `ConfinedWorkspace` wraps any of them, or Pydantic AI's local workspace, to keep
@@ -33,6 +34,10 @@ from pydantic_ai_backends.workspaces._sandboxd import (
     SandboxdWorkspace,
     SandboxdWorkspaceBackend,
 )
+from pydantic_ai_backends.workspaces._sandboxplease import (
+    SandboxPleaseWorkspace,
+    SandboxPleaseWorkspaceBackend,
+)
 from pydantic_ai_backends.workspaces._state import StateWorkspace, StateWorkspaceBackend
 
 __all__ = [
@@ -47,6 +52,8 @@ __all__ = [
     "SandboxdSessionAccess",
     "SandboxdWorkspace",
     "SandboxdWorkspaceBackend",
+    "SandboxPleaseWorkspace",
+    "SandboxPleaseWorkspaceBackend",
     "StateWorkspace",
     "StateWorkspaceBackend",
     "WorkspacePathError",
