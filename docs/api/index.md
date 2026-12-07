@@ -22,7 +22,7 @@ result = agent.run_sync("Create hello.py and run it")
 | Module | Description |
 |--------|-------------|
 | [Capability](capability.md) | `ConsoleCapability`: the console tools as one capability |
-| [Workspaces](workspaces.md) | Docker, sandboxd, Kubernetes, Daytona and state-document workspaces |
+| [Workspaces](workspaces.md) | Docker, sandboxd, Kubernetes, Daytona, SandboxPlease and state-document workspaces |
 | [Permissions](permissions.md) | Rulesets, presets and the permission checker |
 | [Docker](docker.md) | `DockerSandbox`, `SessionManager`, built-in runtimes |
 | [Kubernetes](kubernetes.md) | `KubernetesPodSandbox` |
@@ -46,6 +46,7 @@ from pydantic_ai_backends import (
     DockerWorkspace,
     KubernetesWorkspace,
     SandboxdWorkspace,
+    SandboxPleaseWorkspace,
     StateWorkspace,
 )
 

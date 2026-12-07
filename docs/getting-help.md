@@ -69,6 +69,7 @@ pydantic-ai-backend is designed for use with Pydantic AI. Their documentation is
 | An app in a container serving many users | `SandboxdWorkspace` |
 | Sandboxes scheduled by a cluster | `KubernetesWorkspace` |
 | Hosted sandboxes | `DaytonaWorkspace` |
+| Hosted sandboxes on several providers through one key | `SandboxPleaseWorkspace` |
 
 ### How do I run without Docker?
 

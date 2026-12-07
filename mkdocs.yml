@@ -160,6 +160,7 @@ nav:
     - Desktop environments: desktop.md
     - Kubernetes: concepts/kubernetes.md
     - Daytona: concepts/daytona.md
+    - SandboxPlease: concepts/sandboxplease.md
   - Examples:
     - examples/index.md
     - Local Workspace: examples/local-workspace.md

@@ -5,7 +5,7 @@ Guidance for Claude Code when working on this repository.
 ## What This Project Is
 
 **pydantic-ai-backend** manages agent environments: Pydantic AI workspaces
-(Docker, sandboxd, Kubernetes, Daytona, a JSON state document), console tools,
+(Docker, sandboxd, Kubernetes, Daytona, SandboxPlease, a JSON state document), console tools,
 Browser use and Computer use backends. The interactive APIs target the planned 0.3.0 release; local wheels remain
 the validation artifact before publication. It is designed to work with pydantic-ai and
 pydantic-deep; native browser/desktop operations do not require a model call.
@@ -46,7 +46,7 @@ src/pydantic_ai_backends/
 │   └── docker/       # sandbox.py, session.py, runtimes.py, _exec/_client/_image/_stats
 ├── browser/          # Typed CDP sessions/tabs and managed sandboxd browser client
 ├── desktop/          # Native screen/input/apps over an existing workspace or daemon
-├── workspaces/       # Docker/Sandboxd/Kubernetes/Daytona/StateWorkspace (+ *Backend)
+├── workspaces/       # Docker/Sandboxd/Kubernetes/Daytona/SandboxPlease/StateWorkspace (+ *Backend)
 ├── permissions/      # types.py, checker.py, presets.py
 ├── toolsets/         # console.py, descriptions.py, _workspace (ops over ctx.workspace),
 │                     # _guard, _shell (glob/grep), _content/_tracking/_ruleset/_failures

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`SandboxPleaseWorkspace`**: a [SandboxPlease](https://sandboxplease.com) sandbox as the
+  run's workspace, with the `sandboxplease` extra. `sandbox`, `size`, `provider` routing
+  preferences and `template` are passed to the API as they are. The first operation creates
+  the sandbox, a ref attaches to it again (resuming it when it was paused), and
+  `destroy(ref)` kills it. `tests/test_workspace_sandboxplease_conformance.py` runs Pydantic
+  AI's conformance suite against real sandboxes behind `-m sandboxplease`.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
