@@ -64,7 +64,7 @@ if TYPE_CHECKING:
         PermissionAskError,
         PermissionChecker,
         PermissionDeniedError,
-        PermissionError,
+        PermissionError,  # ty: ignore[deprecated] -- public compatibility export
         PermissionOperation,
         PermissionRule,
         PermissionRuleset,

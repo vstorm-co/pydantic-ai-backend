@@ -25,7 +25,7 @@ import errno
 import os
 import secrets
 import stat as stat_module
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -87,7 +87,7 @@ def parts_of(path: str, work_dir: str) -> list[str]:
 
 
 @contextlib.contextmanager
-def opened_dir(root: Path, parts: list[str], *, create: bool = False) -> Iterator[int]:
+def opened_dir(root: Path, parts: list[str], *, create: bool = False) -> Generator[int, None, None]:
     """A descriptor for the directory `parts` names under `root`, never through a link.
 
     `root` is the operator's own path to the session's workspace; everything

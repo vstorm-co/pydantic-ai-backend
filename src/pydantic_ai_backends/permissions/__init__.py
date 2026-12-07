@@ -37,7 +37,7 @@ from pydantic_ai_backends.permissions.checker import (
     PermissionAskError,
     PermissionChecker,
     PermissionDeniedError,
-    PermissionError,
+    PermissionError,  # ty: ignore[deprecated] -- public compatibility export
 )
 from pydantic_ai_backends.permissions.presets import (
     DEFAULT_RULESET,

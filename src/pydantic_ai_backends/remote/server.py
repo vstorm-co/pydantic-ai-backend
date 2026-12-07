@@ -99,7 +99,7 @@ from pydantic_ai_backends.remote._workspace import (
 from pydantic_ai_backends.types import RuntimeConfig, SandboxUsage
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator
+    from collections.abc import AsyncGenerator, Generator
 
 
 _logger = logging.getLogger(__name__)
@@ -1837,7 +1837,7 @@ class _Service:
         )
 
     @contextmanager
-    def observe(self, session_id: str, op: str, target: str) -> Iterator[_Outcome]:
+    def observe(self, session_id: str, op: str, target: str) -> Generator[_Outcome, None, None]:
         """Record one operation against a session's activity log.
 
         Wraps the call so the entry is written even when it raises, which is
@@ -3128,7 +3128,7 @@ def create_app(
     )
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         service.startup()
         interactive_sweep = asyncio.create_task(maintain_interactive(interactive))
         try:

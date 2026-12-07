@@ -15,7 +15,7 @@ import re
 import secrets
 import time
 import weakref
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -353,7 +353,7 @@ class InteractiveGateway:
         )
 
     @asynccontextmanager
-    async def _mutation(self, session_id: str) -> AsyncIterator[None]:
+    async def _mutation(self, session_id: str) -> AsyncGenerator[None, None]:
         lock = self._mutations.setdefault(session_id, asyncio.Lock())
         async with lock:
             yield
