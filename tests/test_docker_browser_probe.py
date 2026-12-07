@@ -57,7 +57,9 @@ def test_provider_failure_is_not_reported_as_gone(monkeypatch, failure):
     assert sandbox._alive_checked_at == previous
 
 
-@pytest.mark.parametrize("state", ["missing", "invalid-id", "dead", "replaced", "live"])
+@pytest.mark.parametrize(
+    "state", ["missing", "invalid-id", "missing-client", "dead", "replaced", "live"]
+)
 async def test_browser_channel_keeps_exact_container_without_waking_or_renewing(monkeypatch, state):
     from unittest.mock import AsyncMock, MagicMock
 
@@ -70,6 +72,8 @@ async def test_browser_channel_keeps_exact_container_without_waking_or_renewing(
     original = MagicMock()
     original.id = 123 if state == "invalid-id" else "owned-container"
     sandbox._container = None if state == "missing" else original
+    if state == "missing-client":
+        original.client = None
     prior_activity = sandbox._last_activity
     ensure = MagicMock(side_effect=AssertionError("must never create or wake a container"))
     monkeypatch.setattr(sandbox, "_ensure_container", ensure)

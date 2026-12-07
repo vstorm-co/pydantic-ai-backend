@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncGenerator
     from concurrent.futures import Executor
 
     from pydantic_ai_backends.types import RuntimeConfig
@@ -307,7 +307,7 @@ class SessionManager:
         )
 
     @asynccontextmanager
-    async def _session_lock(self, session_id: str) -> AsyncIterator[None]:
+    async def _session_lock(self, session_id: str) -> AsyncGenerator[None, None]:
         """Hold the lock serializing every lifecycle change for one session id.
 
         Interned rather than created per call, so `get_or_create` and `release`
