@@ -78,6 +78,25 @@ extra, plus the provider's own (`docker`, `kubernetes`, `daytona`).
         - run
         - purge
 
+## FlooWorkspace
+
+::: pydantic_ai_backends.workspaces.FlooWorkspace
+    options:
+      show_root_heading: true
+      members:
+        - backend
+        - get_workspace
+        - destroy
+
+::: pydantic_ai_backends.workspaces.FlooWorkspaceBackend
+    options:
+      show_root_heading: true
+      members:
+        - ref
+        - working_dir
+        - run
+        - purge
+
 ## StateWorkspace
 
 ::: pydantic_ai_backends.workspaces.StateWorkspace

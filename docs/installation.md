@@ -28,6 +28,7 @@ Every workspace and the console tools need Pydantic AI 2.52 or newer.
 | `docker` | `DockerWorkspace`, `DockerSandbox` | `docker` |
 | `kubernetes` | `KubernetesWorkspace` | `kubernetes` |
 | `daytona` | `DaytonaWorkspace` | `daytona` |
+| `floo` | `FlooWorkspace` | `floo-sandbox` |
 | `remote` | `WorkspaceArchive`, reading a `sandboxd` workspace without a sandbox | `httpx` |
 | `server` | `sandboxd`, the service — install it in the *service* image, not your app | FastAPI, uvicorn, `docker` |
 | `images` | Downscaling large images `read_file` returns | Pillow |
