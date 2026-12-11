@@ -58,6 +58,11 @@ daytona = [
     # retain compatible 0.x releases until the adapter is migrated deliberately.
     "daytona>=0.220.0,<1",
 ]
+floo = [
+    # 0.2.0 is the release whose `Sandbox.exec` / `.aio` API the adapter was
+    # read from; retain compatible 0.x releases until it is migrated deliberately.
+    "floo-sandbox>=0.2.0,<1",
+]
 docker = [
     "docker>=7.0",
     "pypdf>=5.1.0",
@@ -146,8 +151,9 @@ markers = [
     "docker: marks tests as requiring Docker (deselect with '-m \"not docker\"')",
     "kubernetes: requires a running kind/k3d cluster (deselect with '-m \"not kubernetes\"')",
     "daytona: creates sandboxes on a Daytona account (deselect with '-m \"not daytona\"')",
+    "floo: creates sandboxes on a Floo account (deselect with '-m \"not floo\"')",
 ]
-addopts = "-m 'not docker and not kubernetes and not daytona'"
+addopts = "-m 'not docker and not kubernetes and not daytona and not floo'"
 
 # Coverage configuration
 [tool.coverage.run]
