@@ -175,6 +175,61 @@ an `old_string` twice would kill a run that would otherwise have carried on. The
 worst case here is the behaviour this library had before — an error string the
 model reads and adapts to.
 
+## File Events
+
+With [Pydantic AI Harness](https://pydantic.dev/docs/ai/harness/) installed, the file
+tools emit the same `FileReadEvent` and `FileWrittenEvent` as Harness's own
+`FileSystem`, so `ReportStaleFiles` tells the model when a file it read or wrote has
+since changed in the workspace:
+
+```python
+from pydantic_ai import Agent
+from pydantic_ai_harness import ReportStaleFiles
+
+from pydantic_ai_backends import ConsoleCapability, SandboxdWorkspace
+
+agent = Agent(
+    "anthropic:claude-opus-5-5",
+    capabilities=[
+        SandboxdWorkspace(service_url="http://sandboxd:8080", token="..."),
+        ConsoleCapability(),
+        ReportStaleFiles(),
+    ],
+)
+```
+
+```bash
+pip install "pydantic-ai-backend[console,harness]"
+```
+
+| Tool | Event | `content_hash` of |
+|------|-------|-------------------|
+| `read_file`, `hashline_read_file` | `FileReadEvent` | the whole file, whatever slice was returned; images and documents included |
+| `write_file` | `FileWrittenEvent` | the bytes written, also when they match what was there |
+| `edit_file`, `hashline_edit` | `FileWrittenEvent` | the file after the edit |
+
+- An event is emitted only for a call that succeeded. A missing file, an edit that
+  matched nothing, a failed write and a refused one emit nothing.
+- `path` is relative to `root_dir`, the workspace's working directory with its
+  symlinks resolved: `./src/../app.py` and `/workspace/app.py` both arrive as
+  `app.py`. A path whose real location is outside that directory, such as a symlink
+  leading out of it, gets no event.
+- `content_hash` is Harness's: SHA-256 of the file's bytes, first 12 hex characters.
+- Pydantic AI accepts these events only from tools a capability contributed. They are
+  emitted when the tools come through `ConsoleCapability`, or through
+  `pydantic_ai.capabilities.Toolset(create_console_toolset())`; a toolset passed as
+  `toolsets=[...]` works as before and emits nothing.
+
+!!! note "Not covered"
+    Files changed or read through `execute` — `sed -i`, `cp`, a redirect, a build
+    step — emit nothing, and neither do `ls`, `glob` and `grep`. `ReportStaleFiles`
+    learns of a file only from the file tools, so a file the model read with `cat`
+    is not checked; one it read with `read_file` and then changed with `execute` is
+    reported as changed.
+
+Without the `harness` extra the tools behave the same and emit nothing. Harness needs
+Python 3.11, so on 3.10 no events are emitted.
+
 ## Permission-based Configuration
 
 For fine-grained control, use the permission system:

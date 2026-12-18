@@ -31,6 +31,7 @@ Every workspace and the console tools need Pydantic AI 2.52 or newer.
 | `remote` | `WorkspaceArchive`, reading a `sandboxd` workspace without a sandbox | `httpx` |
 | `server` | `sandboxd`, the service — install it in the *service* image, not your app | FastAPI, uvicorn, `docker` |
 | `images` | Downscaling large images `read_file` returns | Pillow |
+| `harness` | [File events](concepts/console-toolset.md#file-events) for `ReportStaleFiles` (Python 3.11+) | `pydantic-ai-harness` |
 
 ```bash
 uv add "pydantic-ai-backend[console,docker]"

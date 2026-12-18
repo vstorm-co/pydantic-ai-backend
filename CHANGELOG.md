@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The console file tools emit Pydantic AI Harness's `FileReadEvent` and `FileWrittenEvent`, so `ReportStaleFiles` tells the model when a file it read or wrote has changed in the workspace. Successful reads, writes and edits only, with paths relative to the workspace's resolved working directory; nothing outside it, and nothing for `execute`. Needs the new `harness` extra (Python 3.11+) and the tools coming through `ConsoleCapability` or `pydantic_ai.capabilities.Toolset`.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
