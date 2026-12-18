@@ -51,6 +51,10 @@ desktop = [
 images = [
     "pillow>=10.0.0",
 ]
+# Harness needs Python 3.11; on 3.10 the tools emit no events.
+harness = [
+    "pydantic-ai-harness>=0.75.0; python_version >= '3.11'",
+]
 daytona = [
     # `daytona`, not `daytona-sdk`: the latter installs the module `daytona_sdk`,
     # and the code imports `daytona`. 0.220 is the release the session-command
@@ -82,6 +86,7 @@ server = [
 ]
 dev = [
     "pydantic-ai-slim>=2.52.0",
+    "pydantic-ai-harness>=0.75.0; python_version >= '3.11'",
     "pytest>=9.0.0",
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=7.0.0",
