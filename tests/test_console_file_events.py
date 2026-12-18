@@ -240,6 +240,64 @@ class TestEmitted:
 
 @delivers_events
 @pytest.mark.usefixtures("stand_in_events")
+class TestExposedNames:
+    @pytest.mark.parametrize(
+        ("wrap", "tool"),
+        [
+            (lambda console: console.prefixed("ws"), "ws_read_file"),
+            (lambda console: console.renamed({"open_file": "read_file"}), "open_file"),
+        ],
+    )
+    async def test_a_prefixed_or_renamed_console_under_a_capability_emits(
+        self, wrap: Any, tool: str
+    ):
+        from pydantic_ai.workspaces import WorkspaceRef
+
+        recorder = Recorder()
+        agent = Agent(
+            scripted([(tool, {"path": "/notes.md"})]),
+            capabilities=[
+                state_with({"/notes.md": b"x"}),
+                Toolset(wrap(create_console_toolset(include_execute=False))),
+                recorder,
+            ],
+        )
+        await agent.run("go", workspace=WorkspaceRef(provider="state", id="doc"))
+
+        assert payload(recorder.events) == [("ReadEvent", "notes.md", "/", sha12(b"x"))]
+
+    @pytest.mark.parametrize(
+        ("wrap", "tool"),
+        [
+            (lambda console: console.prefixed("ws"), "ws_read_file"),
+            (lambda console: console.renamed({"open_file": "read_file"}), "open_file"),
+        ],
+    )
+    async def test_a_plain_console_beside_a_capability_tool_of_the_same_name_emits_nothing(
+        self, wrap: Any, tool: str
+    ):
+        from pydantic_ai.workspaces import WorkspaceRef
+
+        other = FunctionToolset()
+
+        @other.tool_plain
+        def read_file(path: str) -> str:
+            return "someone else's"
+
+        recorder = Recorder()
+        agent = Agent(
+            scripted([(tool, {"path": "/notes.md"})]),
+            toolsets=[wrap(create_console_toolset(include_execute=False))],
+            capabilities=[state_with({"/notes.md": b"x"}), Toolset(other), recorder],
+        )
+        result = await agent.run("go", workspace=WorkspaceRef(provider="state", id="doc"))
+
+        assert recorder.events == []
+        assert result.output == "done"
+
+
+@delivers_events
+@pytest.mark.usefixtures("stand_in_events")
 class TestNotEmitted:
     @pytest.mark.parametrize(
         "call",
@@ -428,6 +486,11 @@ class TestHelpers:
     def test_a_context_outside_a_run_is_not_from_a_capability(self):
         assert _file_events.from_capability(ctx(document())) is False
         assert _file_events.from_capability(ctx(document(), tool_name="read_file")) is False
+
+    def test_a_call_missing_from_the_history_is_not_from_a_capability(self):
+        context = ctx(document(), tool_name="read_file", tool_call_id="call-1")
+
+        assert _file_events.from_capability(context) is False
 
 
 class TestWithHarness:

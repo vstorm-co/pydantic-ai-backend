@@ -22,6 +22,7 @@ from types import ModuleType
 from typing import Any
 
 from pydantic_ai import RunContext
+from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.workspaces import Workspace, WorkspaceError
 
 
@@ -43,11 +44,22 @@ def from_capability(ctx: RunContext[Any]) -> bool:
     """Whether the calling tool was contributed by one of the run's capabilities.
 
     Pydantic AI refuses a capability event from any other tool, and a context outside
-    a run has no calling tool at all.
+    a run has no calling tool at all. The tool is looked up by the name the model
+    called, which a prefixed or renamed toolset hides from `ctx.tool_name`.
     """
-    if ctx.tool_name is None:
+    if ctx.tool_call_id is None:
         return False
-    tool = ctx.tools.get(ctx.tool_name)
+    called = next(
+        (
+            part.tool_name
+            for message in ctx.messages
+            if isinstance(message, ModelResponse)
+            for part in message.parts
+            if isinstance(part, ToolCallPart) and part.tool_call_id == ctx.tool_call_id
+        ),
+        None,
+    )
+    tool = None if called is None else ctx.tools.get(called)
     return tool is not None and tool.capability_id in ctx.capabilities
 
 
