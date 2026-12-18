@@ -87,8 +87,12 @@ def sha12(data: bytes) -> str:
 Call = tuple[str, dict[str, Any]]
 
 
-def scripted(calls: list[Call]) -> FunctionModel:
-    """A model that makes `calls` one per turn, then answers "done"."""
+def scripted(calls: list[Call], *, call_id: str | None = None) -> FunctionModel:
+    """A model that makes `calls` one per turn, then answers "done".
+
+    `call_id` gives every call the same id, as providers that number each response's
+    calls from zero do.
+    """
 
     def turn(messages: list[ModelMessage]) -> Call | None:
         index = sum(isinstance(message, ModelResponse) for message in messages)
@@ -98,7 +102,12 @@ def scripted(calls: list[Call]) -> FunctionModel:
         call = turn(messages)
         if call is None:
             return ModelResponse(parts=[TextPart("done")])
-        return ModelResponse(parts=[ToolCallPart(call[0], call[1])])
+        part = (
+            ToolCallPart(call[0], call[1])
+            if call_id is None
+            else ToolCallPart(call[0], call[1], call_id)
+        )
+        return ModelResponse(parts=[part])
 
     async def stream(
         messages: list[ModelMessage], info: AgentInfo
@@ -107,7 +116,9 @@ def scripted(calls: list[Call]) -> FunctionModel:
         if call is None:
             yield "done"
         else:
-            yield {0: DeltaToolCall(name=call[0], json_args=json.dumps(call[1]))}
+            yield {
+                0: DeltaToolCall(name=call[0], json_args=json.dumps(call[1]), tool_call_id=call_id)
+            }
 
     return FunctionModel(respond, stream_function=stream)
 
@@ -294,6 +305,53 @@ class TestExposedNames:
 
         assert recorder.events == []
         assert result.output == "done"
+
+
+@delivers_events
+@pytest.mark.usefixtures("stand_in_events")
+class TestReusedCallIds:
+    """Both calls share one id, so the current call is told apart by being the newest."""
+
+    @staticmethod
+    def _tool(name: str) -> FunctionToolset:
+        toolset = FunctionToolset()
+
+        @toolset.tool_plain(name=name)
+        def answer() -> str:
+            return name
+
+        return toolset
+
+    async def test_a_plain_console_after_a_capability_tool_emits_nothing(self):
+        from pydantic_ai.workspaces import WorkspaceRef
+
+        recorder = Recorder()
+        agent = Agent(
+            scripted([("note", {}), ("ws_read_file", {"path": "/notes.md"})], call_id="call_0"),
+            toolsets=[create_console_toolset(include_execute=False).prefixed("ws")],
+            capabilities=[state_with({"/notes.md": b"x"}), Toolset(self._tool("note")), recorder],
+        )
+        result = await agent.run("go", workspace=WorkspaceRef(provider="state", id="doc"))
+
+        assert recorder.events == []
+        assert result.output == "done"
+
+    async def test_a_capability_console_after_a_plain_tool_emits(self):
+        from pydantic_ai.workspaces import WorkspaceRef
+
+        recorder = Recorder()
+        agent = Agent(
+            scripted([("ping", {}), ("read_file", {"path": "/notes.md"})], call_id="call_0"),
+            toolsets=[self._tool("ping")],
+            capabilities=[
+                state_with({"/notes.md": b"x"}),
+                Toolset(create_console_toolset(include_execute=False)),
+                recorder,
+            ],
+        )
+        await agent.run("go", workspace=WorkspaceRef(provider="state", id="doc"))
+
+        assert payload(recorder.events) == [("ReadEvent", "notes.md", "/", sha12(b"x"))]
 
 
 @delivers_events

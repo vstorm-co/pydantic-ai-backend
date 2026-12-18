@@ -45,14 +45,15 @@ def from_capability(ctx: RunContext[Any]) -> bool:
 
     Pydantic AI refuses a capability event from any other tool, and a context outside
     a run has no calling tool at all. The tool is looked up by the name the model
-    called, which a prefixed or renamed toolset hides from `ctx.tool_name`.
+    called, which a prefixed or renamed toolset hides from `ctx.tool_name`. Newest
+    first, since some providers number tool calls afresh in every response.
     """
     if ctx.tool_call_id is None:
         return False
     called = next(
         (
             part.tool_name
-            for message in ctx.messages
+            for message in reversed(ctx.messages)
             if isinstance(message, ModelResponse)
             for part in message.parts
             if isinstance(part, ToolCallPart) and part.tool_call_id == ctx.tool_call_id
