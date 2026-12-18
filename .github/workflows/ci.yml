@@ -138,6 +138,32 @@ jobs:
       - name: Run tests
         run: uv run --no-sync pytest -q
 
+  harness-range:
+    # The `harness` extra has no ceiling and each Harness pins its own Pydantic AI, so the
+    # file events are checked at the floor and at the release applications run on.
+    name: pydantic-ai-harness ${{ matrix.harness }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        harness: ["0.75.0", "0.81.0"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: |
+          uv sync --all-extras
+          uv pip install 'pydantic-ai-harness==${{ matrix.harness }}'
+
+      - name: Run tests
+        run: uv run --no-sync pytest -q tests/test_console_file_events.py tests/test_console.py tests/test_capability.py
+
   extras:
     # Every job above installs all extras, so a module importing a package that no
     # extra it ships with declares passes there - and fails for anyone installing
