@@ -43,13 +43,14 @@ def record_read(backend: Any, path: str, data: bytes) -> None:
 
 async def record_path_read(
     backend_async: FileOps, backend: Any, path: str
-) -> None:  # pragma: no cover - glue, exercised through the file tools
-    """Fetch `path` and record its fingerprint, best effort."""
+) -> bytes | None:  # pragma: no cover - glue, exercised through the file tools
+    """Fetch `path` and record its fingerprint, best effort; the bytes read, or `None`."""
     try:
         data = await backend_async.read_bytes(path)
     except Exception:
-        return
+        return None
     record_read(backend, path, data)
+    return data
 
 
 async def staleness_error(backend_async: FileOps, backend: Any, path: str) -> str | None:
