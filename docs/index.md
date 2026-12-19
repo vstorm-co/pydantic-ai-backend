@@ -28,9 +28,8 @@
 integrations and console tools for Pydantic AI agents. Use native Browser/Desktop APIs
 without a model call, or connect an agent through its workspace and toolset.
 
-!!! info "Browser and Desktop in version 0.3.0"
-    These APIs target the planned 0.3.0 release. Version-pinned installation commands
-    require publication to PyPI. See [Browser environments](browser.md),
+!!! info "Managed browser and desktop sessions"
+    Match the library and service versions. See [Browser environments](browser.md),
     [Desktop environments](desktop.md) and the [validation scope](design-environments.md).
 
 Your application owns tenant authorization and UI. `sandboxd` manages containers and their
