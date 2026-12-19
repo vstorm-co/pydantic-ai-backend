@@ -49,9 +49,12 @@ class _Call:
 @dataclass
 class _Reader:
     text: str
+    error: Exception | None = None
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         yield self.text.encode()
+        if self.error is not None:
+            raise self.error
 
     @property
     def read(self) -> _Call:
@@ -83,11 +86,12 @@ class _Process:
     exit_code: int = 0
     hang: bool = False
     wait_error: Exception | None = None
+    stdout_error: Exception | None = None
     stdin: _Stdin = field(default_factory=_Stdin)
 
     @property
     def stdout(self) -> _Reader:
-        return _Reader(self.stdout_text)
+        return _Reader(self.stdout_text, self.stdout_error)
 
     @property
     def stderr(self) -> _Reader:
@@ -366,4 +370,16 @@ async def test_combined_stream_limit_stops_a_running_command(sdk: _Sdk) -> None:
         )
     assert result.output_limited and not result.timed_out and result.exit_code is None
     assert (result.stdout, result.stderr) == ("ab", "é")
+    assert any("kill -TERM" in arg for argv, _ in sandbox.execs for arg in argv)
+
+
+async def test_reader_failure_after_exit_does_not_report_partial_output_as_success(
+    sdk: _Sdk,
+) -> None:
+    backend = FlooWorkspace().backend()
+    await backend.working_dir()
+    sandbox = sdk.sandboxes["sbx-0"]
+    sandbox.response = _Process(stdout_text="partial", stdout_error=RuntimeError("stream closed"))
+    with pytest.raises(RuntimeError, match="stream closed"):
+        await backend.run(["true"])
     assert any("kill -TERM" in arg for argv, _ in sandbox.execs for arg in argv)
