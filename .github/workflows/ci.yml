@@ -60,8 +60,8 @@ jobs:
       - name: Run Pyright
         run: uv run pyright
 
-      - name: Run MyPy
-        run: uv run mypy src/pydantic_ai_backends
+      - name: Run ty
+        run: uv run ty check
 
   test:
     name: Test Python ${{ matrix.python-version }}

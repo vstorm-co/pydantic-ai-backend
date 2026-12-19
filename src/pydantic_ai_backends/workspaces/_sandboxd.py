@@ -6,7 +6,7 @@ import contextlib
 import logging
 import re
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 
 import anyio
@@ -250,7 +250,7 @@ class SandboxdWorkspaceBackend(
         return self._ref
 
     @contextlib.asynccontextmanager
-    async def _http(self) -> AsyncIterator[httpx.AsyncClient]:
+    async def _http(self) -> AsyncGenerator[httpx.AsyncClient, None]:
         if self._client is not None:
             yield self._client
             return
