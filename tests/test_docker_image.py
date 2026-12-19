@@ -170,6 +170,15 @@ class TestImageTag:
         assert image_tag_for(base) != image_tag_for(changed)
         assert image_tag_for(base) == image_tag_for(base.model_copy())
 
+    def test_what_the_model_is_told_is_not_part_of_the_tag(self):
+        """Correcting `tools` must not rebuild, nor must upgrading past their arrival."""
+        base = RuntimeConfig(name="ml", base_image="python:3.12-slim", packages=["numpy"])
+        declared = base.model_copy(
+            update={"tools": ["python"], "missing_tools": ["gcc"], "shell": "dash"}
+        )
+
+        assert image_tag_for(declared) == image_tag_for(base)
+
 
 class TestResolveImage:
     def test_no_runtime_uses_the_fallback(self):
@@ -607,7 +616,7 @@ def test_unaffected_image_cache_identity_stays_compatible():
     import hashlib
 
     runtime = RuntimeConfig(name="plain", base_image="python:3.12-slim", packages=["numpy"])
-    old_digest = hashlib.md5(runtime.model_dump_json().encode(), usedforsecurity=False).hexdigest()[
-        :12
-    ]
+    # Serialised as it was before `tools`, `missing_tools` and `shell` existed.
+    before = runtime.model_dump_json(exclude={"tools", "missing_tools", "shell"})
+    old_digest = hashlib.md5(before.encode(), usedforsecurity=False).hexdigest()[:12]
     assert image_tag_for(runtime) == f"pydantic-ai-backend-runtime:plain-{old_digest}"

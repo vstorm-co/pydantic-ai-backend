@@ -19,6 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   attaches to it again (starting it when it was stopped), and `destroy(ref)` deletes it. It
   attaches only to isolated machines. `tests/test_workspace_boxd_conformance.py` runs Pydantic
   AI's conformance suite against real machines behind `-m boxd`.
+- Built-in Docker runtimes declare `tools`, `missing_tools` and `shell` for
+  `ConsoleCapability` to include when the model can execute commands (#152).
+  Updating these fields leaves the image tag unchanged.
+- Custom backends can implement `DeclaresCommands` to return a `CommandDeclaration`.
+  Custom instructions can use `get_available_commands_prompt` or `render_command_declaration`.
+
+### Changed
+
+- `ConsoleCapability.get_instructions()` returns a list (the static prompt, then
+  an async per-run instruction) rather than a single string. A subclass that
+  post-processes the text should call `get_console_system_prompt(edit_format=...)`
+  for the static part, and keep the second item to retain the per-run one.
 
 ## [0.3.0] - 2026-11-29
 
