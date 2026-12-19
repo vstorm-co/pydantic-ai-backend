@@ -20,6 +20,7 @@ EXTRAS: dict[str, str] = {
     "pypdf": "docker",
     "httpx": "remote",
     "kubernetes": "kubernetes",
+    "sandboxplease": "sandboxplease",
     "PIL": "images",
 }
 """Module name -> the extra that installs it."""

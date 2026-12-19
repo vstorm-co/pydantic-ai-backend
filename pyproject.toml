@@ -63,6 +63,11 @@ boxd = [
     # `stream_exec` with `close_stdin`, and machine `networking.isolated`.
     "boxd>=0.3.7,<0.4",
 ]
+sandboxplease = [
+    # 0.5.0 is the release `SandboxPleaseWorkspace` was written and live-tested against:
+    # `AsyncSandboxPlease` with streamed `exec` and `files.write`.
+    "sandboxplease>=0.5.0,<1",
+]
 docker = [
     "docker>=7.0",
     "pypdf>=5.1.0",
@@ -154,8 +159,9 @@ markers = [
     "kubernetes: requires a running kind/k3d cluster (deselect with '-m \"not kubernetes\"')",
     "daytona: creates sandboxes on a Daytona account (deselect with '-m \"not daytona\"')",
     "boxd: creates machines on a boxd account (deselect with '-m \"not boxd\"')",
+    "sandboxplease: creates sandboxes on a SandboxPlease account (deselect with '-m \"not sandboxplease\"')",
 ]
-addopts = "-m 'not docker and not kubernetes and not daytona and not boxd'"
+addopts = "-m 'not docker and not kubernetes and not daytona and not boxd and not sandboxplease'"
 
 # Coverage configuration
 [tool.coverage.run]
