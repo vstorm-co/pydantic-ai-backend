@@ -27,6 +27,7 @@ uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run pyright
+uv run ty check
 ```
 
 ## Development Workflow
@@ -51,7 +52,8 @@ We use the following tools:
 
 - **ruff** - Linting and formatting
 - **pyright** - Type checking
-- **mypy** - Additional type checking
+- **ty** - Type checking alongside Pyright in CI
+- **mypy** - Optional local type checking
 - **pytest** - Testing with 100% coverage requirement
 
 ```bash
@@ -63,7 +65,8 @@ uv run ruff check --fix .
 
 # Type check
 uv run pyright
-uv run mypy src/pydantic_ai_backends
+uv run ty check
+uv run mypy src/pydantic_ai_backends  # optional
 ```
 
 ## Pull Request Guidelines

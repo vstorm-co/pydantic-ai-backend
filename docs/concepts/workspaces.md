@@ -14,6 +14,7 @@ This library supplies the workspaces Pydantic AI does not ship:
 | `SandboxdWorkspace` | A [`sandboxd`](remote.md) session, so the agent's process holds no Docker socket | — | Yes — real daemon, and real HTTP in CI |
 | `KubernetesWorkspace` | A pod, through `pods/exec` | `kubernetes` | No — a fake API in CI; a cluster suite behind `-m kubernetes` |
 | `DaytonaWorkspace` | A Daytona sandbox | `daytona` | No — a fake client in CI; a live suite behind `-m daytona` |
+| `BoxdWorkspace` | An isolated boxd machine | `boxd` | No. A fake client in CI; a live suite behind `-m boxd` |
 | `StateWorkspace` | A JSON document, files only | — | Yes — the conformance suite, in CI |
 
 Pydantic AI's own `LocalWorkspace` covers a directory on the host, and the harness covers
@@ -50,8 +51,8 @@ Every capability here follows the same rules:
 - **Refs are input.** A ref travels on the message history, so an application that accepts
   history from its client accepts refs from it too. `DockerWorkspace` attaches only to a
   container named the way it names the ones it creates, and `KubernetesWorkspace` only to its
-  own `pab-sandbox-` pods; `SandboxdWorkspace` and `DaytonaWorkspace` attach to any session or
-  sandbox their credentials reach. Check a ref against your own records before a run when
+  own `pab-sandbox-` pods; `BoxdWorkspace` only to isolated machines; `SandboxdWorkspace` and
+  `DaytonaWorkspace` attach to any session or sandbox their credentials reach. Check a ref against your own records before a run when
   the history comes from somewhere you do not trust.
 
 ## Commands and their failures
@@ -156,7 +157,7 @@ To isolate commands, give the run a sandbox such as `DockerWorkspace`.
 against a real Docker daemon (`tests/test_workspace_*_conformance.py`, marked `docker`); the
 `sandboxd` client also passes it in ordinary CI, over real HTTP, with commands run by
 Pydantic AI's local backend. `StateWorkspace` passes every filesystem rule in CI. The
-Kubernetes and Daytona suites exist and are skipped without a cluster or an API key.
+Kubernetes, Daytona and boxd suites exist and are skipped without a cluster or an API key.
 
 Known limits, stated rather than implied:
 

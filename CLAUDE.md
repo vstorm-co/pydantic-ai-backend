@@ -5,7 +5,7 @@ Guidance for Claude Code when working on this repository.
 ## What This Project Is
 
 **pydantic-ai-backend** manages agent environments: Pydantic AI workspaces
-(Docker, sandboxd, Kubernetes, Daytona, a JSON state document), console tools,
+(Docker, sandboxd, Kubernetes, Daytona, boxd, a JSON state document), console tools,
 Browser use and Computer use backends. The interactive APIs target the planned 0.3.0 release; local wheels remain
 the validation artifact before publication. It is designed to work with pydantic-ai and
 pydantic-deep; native browser/desktop operations do not require a model call.
@@ -23,7 +23,7 @@ uv run coverage run -m pytest && uv run coverage report  # Test with coverage
 uv run ruff check .                # Lint
 uv run ruff format .               # Format
 uv run pyright                     # Type check
-uv run mypy src/pydantic_ai_backends  # MyPy check
+uv run ty check                    # Type check alongside Pyright in CI
 ```
 
 ## Structure
@@ -46,7 +46,7 @@ src/pydantic_ai_backends/
 │   └── docker/       # sandbox.py, session.py, runtimes.py, _exec/_client/_image/_stats
 ├── browser/          # Typed CDP sessions/tabs and managed sandboxd browser client
 ├── desktop/          # Native screen/input/apps over an existing workspace or daemon
-├── workspaces/       # Docker/Sandboxd/Kubernetes/Daytona/StateWorkspace (+ *Backend)
+├── workspaces/       # Docker/Sandboxd/Kubernetes/Daytona/Boxd/StateWorkspace (+ *Backend)
 ├── permissions/      # types.py, checker.py, presets.py
 ├── toolsets/         # console.py, descriptions.py, _workspace (ops over ctx.workspace),
 │                     # _guard, _shell (glob/grep), _content/_tracking/_ruleset/_failures
@@ -80,7 +80,7 @@ here must pass `pydantic_ai.workspaces.conformance.WorkspaceBackendSuite`.
 ## Requirements
 
 - **100% test coverage** - every PR must maintain this
-- **Type annotations** - pyright and mypy strict mode
+- **Type annotations** - Pyright and ty in CI, optional local mypy check
 - **Lazy loading** - optional deps (docker, pypdf, chardet) loaded on-demand
 
 ## Testing

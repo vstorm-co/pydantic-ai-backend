@@ -149,6 +149,7 @@ Same tools, different environments:
 | `SandboxdWorkspace` | Until destroyed, or the service's TTL | Yes | Containerised apps, many users |
 | `KubernetesWorkspace` | Until destroyed | Yes | Cluster-scheduled sandboxes |
 | `DaytonaWorkspace` | Until destroyed, or Daytona's auto-delete | Yes | Hosted sandboxes |
+| `BoxdWorkspace` | Until destroyed | Yes | Hosted VMs that keep their disk |
 
 ## Related Projects
 
