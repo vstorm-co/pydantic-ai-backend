@@ -20,6 +20,10 @@ or access to the helper's session token. Linux client caching must be disabled
 
 - `PROJECTFS_RPC_URL`: exact trusted binding filesystem endpoint, without query,
   fragment or embedded credentials.
+- `PROJECTFS_CA_CERTS`: optional operator PEM CA certificates, added to bundled
+  Mozilla roots; hostname and certificate expiry checks remain mandatory. The
+  broker passes public certificates directly, without mounting a host CA file
+  into the agent. Never supply private keys.
 - `PROJECTFS_TOKEN`: binding bearer credential, passed by the trusted broker.
 - `PROJECTFS_UID` / `PROJECTFS_GID`: presented ownership, both default to `1000`.
 - `PROJECTFS_READ_ONLY=1`: refuse mutations before sending an HTTP request.
@@ -69,6 +73,9 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo fmt --check
 docker build -t agenticos-projectfs:local .
 ```
+
+Native Rust TLS tests perform real handshakes using an ephemeral organizational
+CA and reject untrusted, wrong-hostname and expired certificates.
 
 The scoped tests use a synthetic HTTP gateway to verify current reads and lease
 revocation, synchronous write acknowledgement, strict protocol validation,

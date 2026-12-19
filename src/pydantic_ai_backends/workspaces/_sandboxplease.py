@@ -22,7 +22,7 @@ from __future__ import annotations
 import contextlib
 import shlex
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -149,7 +149,7 @@ class SandboxPleaseWorkspaceBackend(WorkspaceBackend, SupportsCommands):
         return self._ref
 
     @contextlib.asynccontextmanager
-    async def _sandboxplease(self) -> AsyncIterator[AsyncSandboxPlease]:
+    async def _sandboxplease(self) -> AsyncGenerator[AsyncSandboxPlease, None]:
         if self._client is not None:
             yield self._client
             return

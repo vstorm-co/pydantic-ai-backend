@@ -161,6 +161,16 @@ async def browse(endpoint: str) -> None:
         await transport.aclose()
 ```
 
+Hosted providers often return a complete authenticated `wss://` browser URL. Pass that URL unchanged through `WebSocketCDP.connect()`, and keep it in an environment variable so query tokens do not appear in source code or shell history. For example, [Cloudbrowser's connection guide](https://cloudbrowser.tv/docs/connections) shows how to create one of these endpoints:
+
+```python
+import asyncio
+import os
+
+
+asyncio.run(browse(os.environ["CLOUDBROWSER_CDP_URL"]))
+```
+
 Here the caller owns the context lifetime. Its creating transport requests
 Chromium's `disposeOnDetach` protection, so an unexpected supervisor loss cannot
 leave an abandoned context behind. The sandboxd gateway deliberately supervises

@@ -76,6 +76,14 @@ pub struct Gateway {
 
 impl Gateway {
     pub fn new(endpoint: &str, token: &str) -> Result<Self, &'static str> {
+        Self::with_ca_pem(endpoint, token, None)
+    }
+
+    pub fn with_ca_pem(
+        endpoint: &str,
+        token: &str,
+        additional_ca_pem: Option<&[u8]>,
+    ) -> Result<Self, &'static str> {
         let url = Url::parse(endpoint).map_err(|_| "invalid gateway URL")?;
         if !matches!(url.scheme(), "http" | "https")
             || url.host_str().is_none()
@@ -93,11 +101,23 @@ impl Gateway {
         let mut headers = header::HeaderMap::new();
         headers.insert(header::AUTHORIZATION, auth);
         // Keep the bundled Mozilla trust store used by reqwest 0.12.
-        let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS
+        let mut roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS
             .iter()
             .map(|root| Certificate::from_der(root.as_ref()))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| "cannot initialize HTTP transport")?;
+        if let Some(pem) = additional_ca_pem {
+            if pem.is_empty() || pem.len() > 65_536 || pem.windows(11).any(|w| w == b"PRIVATE KEY")
+            {
+                return Err("invalid additional CA bundle");
+            }
+            let additional =
+                Certificate::from_pem_bundle(pem).map_err(|_| "invalid additional CA bundle")?;
+            if additional.is_empty() {
+                return Err("invalid additional CA bundle");
+            }
+            roots.extend(additional);
+        }
         let client = Client::builder()
             .tls_certs_only(roots)
             .default_headers(headers)
