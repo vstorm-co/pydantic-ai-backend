@@ -28,6 +28,7 @@ Every workspace and the console tools need Pydantic AI 2.52 or newer.
 | `docker` | `DockerWorkspace`, `DockerSandbox` | `docker` |
 | `kubernetes` | `KubernetesWorkspace` | `kubernetes` |
 | `daytona` | `DaytonaWorkspace` | `daytona` |
+| `boxd` | `BoxdWorkspace` | `boxd` |
 | `remote` | `WorkspaceArchive`, reading a `sandboxd` workspace without a sandbox | `httpx` |
 | `server` | `sandboxd`, the service — install it in the *service* image, not your app | FastAPI, uvicorn, `docker` |
 | `images` | Downscaling large images `read_file` returns | Pillow |
@@ -72,6 +73,16 @@ Set your Daytona API key, or pass a `DaytonaConfig` to `DaytonaWorkspace(config=
 
 ```bash
 export DAYTONA_API_KEY=your-api-key
+```
+
+### boxd (for BoxdWorkspace)
+
+Set your boxd API key, or pass it to `BoxdWorkspace(api_key=...)`. `BOXD_REGION` picks the
+region (`fra` or `nyc`):
+
+```bash
+export BOXD_API_KEY=your-api-key
+export BOXD_REGION=fra
 ```
 
 ## Verify Installation
