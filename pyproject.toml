@@ -103,7 +103,7 @@ dev = [
     "ruff==0.17.8",
     "pyright>=1.1.400",
     "mypy>=1.0.0",
-    "ty==1.2.0",
+    "ty==1.5.0",
     "pre-commit>=4.0.0",
     "build>=1.0.0",
     "kubernetes>=29.0.0",
