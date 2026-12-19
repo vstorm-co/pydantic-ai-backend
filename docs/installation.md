@@ -30,6 +30,7 @@ Every workspace and the console tools need Pydantic AI 2.52 or newer.
 | `daytona` | `DaytonaWorkspace` | `daytona` |
 | `floo` | `FlooWorkspace` | `floo-sandbox` |
 | `boxd` | `BoxdWorkspace` | `boxd` |
+| `sandboxplease` | `SandboxPleaseWorkspace` | `sandboxplease` |
 | `remote` | `WorkspaceArchive`, reading a `sandboxd` workspace without a sandbox | `httpx` |
 | `server` | `sandboxd`, the service — install it in the *service* image, not your app | FastAPI, uvicorn, `docker` |
 | `images` | Downscaling large images `read_file` returns | Pillow |
@@ -76,6 +77,11 @@ Set your Daytona API key, or pass a `DaytonaConfig` to `DaytonaWorkspace(config=
 export DAYTONA_API_KEY=your-api-key
 ```
 
+### Floo (for FlooWorkspace)
+
+Set `FLOO_API_KEY` in the application environment. For a personal key, set
+`FLOO_ORG_ID` as well. See [Floo](concepts/floo.md) for sandbox lifetimes and reattachment.
+
 ### boxd (for BoxdWorkspace)
 
 Set your boxd API key, or pass it to `BoxdWorkspace(api_key=...)`. `BOXD_REGION` picks the
@@ -84,6 +90,14 @@ region (`fra` or `nyc`):
 ```bash
 export BOXD_API_KEY=your-api-key
 export BOXD_REGION=fra
+```
+
+### SandboxPlease (for SandboxPleaseWorkspace)
+
+Set your SandboxPlease API key, or pass it to `SandboxPleaseWorkspace(api_key=...)`:
+
+```bash
+export SANDBOXPLEASE_API_KEY=your-api-key
 ```
 
 ## Verify Installation

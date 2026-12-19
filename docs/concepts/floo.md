@@ -11,8 +11,8 @@ sandbox keeps its files, env and id between machines.
     `uv run pytest -m floo tests/test_workspace_floo_conformance.py`.
 
 ```bash
-pip install "pydantic-ai-backend[console,floo]"
-export FLOO_API_KEY=<redacted>
+pip install "pydantic-ai-backend[console,workspaces,floo]"
+export FLOO_API_KEY=your-api-key
 ```
 
 The extra installs the `floo-sandbox` package, whose module is `floo_sandbox`.

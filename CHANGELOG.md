@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`SandboxPleaseWorkspace`**: a [SandboxPlease](https://sandboxplease.com) sandbox as the
+  run's workspace, with the `sandboxplease` extra. `sandbox`, `size`, `provider` routing
+  preferences and `template` are passed to the API as they are. The first operation creates
+  the sandbox, a ref attaches to it again (resuming it when it was paused), and
+  `destroy(ref)` kills it. `tests/test_workspace_sandboxplease_conformance.py` runs Pydantic
+  AI's conformance suite against real sandboxes behind `-m sandboxplease`.
 - Operator-owned organizational CA bundles for live filesystem gateways extend
   public roots in both sandboxd admission and the Rust exporter, preserving
   hostname and expiry verification. CA changes fence retained mounts.
@@ -19,6 +25,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   attaches to it again (starting it when it was stopped), and `destroy(ref)` deletes it. It
   attaches only to isolated machines. `tests/test_workspace_boxd_conformance.py` runs Pydantic
   AI's conformance suite against real machines behind `-m boxd`.
+- `FlooWorkspace` creates a Floo sandbox on first use and reconnects by name or
+  workspace reference. Install the `floo` extra alongside `workspaces` to use it.
+  Commands share a byte limit across stdout and stderr and stop on overflow.
+- Built-in Docker runtimes declare `tools`, `missing_tools` and `shell` for
+  `ConsoleCapability` to include when the model can execute commands (#152).
+  Updating these fields leaves the image tag unchanged.
+- Custom backends can implement `DeclaresCommands` to return a `CommandDeclaration`.
+  Custom instructions can use `get_available_commands_prompt` or `render_command_declaration`.
+
+### Changed
+
+- `ConsoleCapability.get_instructions()` returns a list (the static prompt, then
+  an async per-run instruction) rather than a single string. A subclass that
+  post-processes the text should call `get_console_system_prompt(edit_format=...)`
+  for the static part, and keep the second item to retain the per-run one.
 
 ## [0.3.0] - 2026-11-29
 

@@ -131,10 +131,21 @@ exposes it through `get_toolset()`:
 - `edit_file` (when `edit_format="str_replace"`) **or** `hashline_edit` (when `edit_format="hashline"`)
 - `execute` (only when `include_execute=True`)
 
-It also injects tool-usage instructions through `get_instructions()`, calling
-[`get_console_system_prompt`][pydantic_ai_backends.get_console_system_prompt]
-with the configured `edit_format` — so you do not need to add the console system
-prompt to your agent manually.
+It also injects instructions through `get_instructions()`, so you do not need to
+add the console system prompt to your agent manually. It returns a list of two:
+
+- the tool-usage text from
+  [`get_console_system_prompt`][pydantic_ai_backends.get_console_system_prompt]
+  for the configured `edit_format`;
+- a per-run function naming the commands the run's workspace provides — see
+  [Telling the model what it can run](docker.md#telling-the-model-what-it-can-run).
+  It adds nothing when the workspace declares nothing, is read-only, or
+  `execute` is not offered.
+
+A subclass that needs only the static text calls `get_console_system_prompt`
+rather than `super().get_instructions()`. An agent built without this capability
+gets the second part from
+[`get_available_commands_prompt`][pydantic_ai_backends.get_available_commands_prompt].
 
 ## Where the Tools Work
 

@@ -21,6 +21,7 @@ EXTRAS: dict[str, str] = {
     "httpx": "remote",
     "kubernetes": "kubernetes",
     "floo_sandbox": "floo",
+    "sandboxplease": "sandboxplease",
     "PIL": "images",
 }
 """Module name -> the extra that installs it."""

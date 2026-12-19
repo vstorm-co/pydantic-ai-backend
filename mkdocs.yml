@@ -162,6 +162,7 @@ nav:
     - Daytona: concepts/daytona.md
     - Floo: concepts/floo.md
     - boxd: concepts/boxd.md
+    - SandboxPlease: concepts/sandboxplease.md
   - Examples:
     - examples/index.md
     - Local Workspace: examples/local-workspace.md

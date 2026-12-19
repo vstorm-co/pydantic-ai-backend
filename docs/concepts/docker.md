@@ -87,6 +87,35 @@ while `ripgrep`, `fd`, `jq`, `less` and `procps` come to 4.3 MB between them.
 5–7× faster than pip on the same package set. What is deliberately absent is
 `build-essential`: 94 MB to compile wheels that manylinux already ships built.
 
+### Telling the model what it can run
+
+All built-in runtimes declare executable names in `tools`, expected but absent
+commands in `missing_tools`, and the shell behind `/bin/sh` in `shell`
+(`"dash"`, `"busybox"` or `"bash"`). When tools are declared, the prompt also
+names standard utilities, omitting any listed in `missing_tools`. The shell
+matters because commands run under `/bin/sh -c`: on dash `{1..3}` stays literal
+and `echo -e` prints `-e`, with no error.
+
+For the `coding` runtime the model is told:
+
+```text
+Available commands: git, rg, fd, jq, uv, curl, less, ps, python, pip, plus the standard shell utilities (grep, sed, awk, find, xargs, sort, diff, tar).
+Not installed: gcc, make, patch, unzip, wget.
+Commands run under /bin/sh (dash), not bash; use `bash -c '...'` for bash syntax.
+```
+
+Custom runtimes use the same fields, for example
+`RuntimeConfig(name="custom", image="example:1", tools=["rg"], missing_tools=["gcc"], shell="dash")`.
+These fields describe the image and do not install packages or affect its tag.
+A backend reattaching by ref or container name omits the declaration if the
+existing container was created from a different image.
+
+A workspace backend of your own can do the same by implementing
+`DeclaresCommands`: one async `command_declaration()` returning a
+`CommandDeclaration`. An agent that assembles its own instructions rather than
+using `ConsoleCapability` gets the same text from
+`await get_available_commands_prompt(ctx.workspace)`.
+
 ### What every sandbox gets, whatever its runtime
 
 Some settings are applied to the container rather than baked into an image, so
