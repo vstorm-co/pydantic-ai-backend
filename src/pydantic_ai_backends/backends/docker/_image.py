@@ -237,7 +237,9 @@ def image_tag_for(runtime: RuntimeConfig) -> str:
     The digest is not a security boundary, hence `usedforsecurity=False` —
     plain `md5()` is unavailable on FIPS-enforcing hosts.
     """
-    identity = runtime.model_dump_json()
+    # What the model is told about the image is not what the image is: leaving
+    # these out keeps tags - and warm images - from before they existed.
+    identity = runtime.model_dump_json(exclude={"tools", "missing_tools", "shell"})
     # Old recipes interpreted comparison/glob characters as shell syntax. Only
     # affected profiles need a new tag; unrelated warm images remain reusable.
     if any(shlex.quote(package) != package for package in runtime.packages):

@@ -13,7 +13,9 @@ from pydantic_ai_backends.toolsets.console import (
     WRITE_FILE_DESCRIPTION,
     ConsoleToolset,
     create_console_toolset,
+    get_available_commands_prompt,
     get_console_system_prompt,
+    render_command_declaration,
 )
 from pydantic_ai_backends.toolsets.descriptions import TOOL_TEXT, Profile, ToolText
 
@@ -33,5 +35,7 @@ __all__ = [
     "Profile",
     "ToolText",
     "create_console_toolset",
+    "get_available_commands_prompt",
     "get_console_system_prompt",
+    "render_command_declaration",
 ]

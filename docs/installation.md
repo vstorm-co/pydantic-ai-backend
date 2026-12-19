@@ -29,6 +29,7 @@ Every workspace and the console tools need Pydantic AI 2.52 or newer.
 | `kubernetes` | `KubernetesWorkspace` | `kubernetes` |
 | `daytona` | `DaytonaWorkspace` | `daytona` |
 | `boxd` | `BoxdWorkspace` | `boxd` |
+| `sandboxplease` | `SandboxPleaseWorkspace` | `sandboxplease` |
 | `remote` | `WorkspaceArchive`, reading a `sandboxd` workspace without a sandbox | `httpx` |
 | `server` | `sandboxd`, the service — install it in the *service* image, not your app | FastAPI, uvicorn, `docker` |
 | `images` | Downscaling large images `read_file` returns | Pillow |
@@ -83,6 +84,14 @@ region (`fra` or `nyc`):
 ```bash
 export BOXD_API_KEY=your-api-key
 export BOXD_REGION=fra
+```
+
+### SandboxPlease (for SandboxPleaseWorkspace)
+
+Set your SandboxPlease API key, or pass it to `SandboxPleaseWorkspace(api_key=...)`:
+
+```bash
+export SANDBOXPLEASE_API_KEY=your-api-key
 ```
 
 ## Verify Installation

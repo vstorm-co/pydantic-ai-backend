@@ -17,6 +17,7 @@ from pydantic_ai_backends import (
     DockerWorkspace,
     KubernetesWorkspace,
     SandboxdWorkspace,
+    SandboxPleaseWorkspace,
     StateWorkspace,
 )
 
@@ -25,6 +26,7 @@ SandboxdWorkspace(service_url="http://sandboxd:8080", token="...")  # behind a s
 KubernetesWorkspace(image="python:3.12-slim", namespace="agents")  # a pod
 DaytonaWorkspace()  # a Daytona sandbox
 BoxdWorkspace(region="fra")  # an isolated boxd machine
+SandboxPleaseWorkspace(provider={"sort": "price"})  # a sandbox on the provider SandboxPlease picks
 StateWorkspace()  # a JSON document, files only
 ```
 
@@ -78,3 +80,4 @@ Available presets: `DEFAULT_RULESET`, `PERMISSIVE_RULESET`, `READONLY_RULESET`, 
 | Sandboxes scheduled by a cluster | [`KubernetesWorkspace`](kubernetes.md) |
 | Hosted sandboxes | [`DaytonaWorkspace`](daytona.md), or the harness's E2B, Modal, Sprites |
 | Hosted VMs that keep their disk between runs | [`BoxdWorkspace`](boxd.md) |
+| Hosted sandboxes on several providers through one key | [`SandboxPleaseWorkspace`](sandboxplease.md) |

@@ -161,6 +161,7 @@ nav:
     - Kubernetes: concepts/kubernetes.md
     - Daytona: concepts/daytona.md
     - boxd: concepts/boxd.md
+    - SandboxPlease: concepts/sandboxplease.md
   - Examples:
     - examples/index.md
     - Local Workspace: examples/local-workspace.md

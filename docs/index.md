@@ -150,6 +150,7 @@ Same tools, different environments:
 | `KubernetesWorkspace` | Until destroyed | Yes | Cluster-scheduled sandboxes |
 | `DaytonaWorkspace` | Until destroyed, or Daytona's auto-delete | Yes | Hosted sandboxes |
 | `BoxdWorkspace` | Until destroyed | Yes | Hosted VMs that keep their disk |
+| `SandboxPleaseWorkspace` | Until destroyed, or its lifetime or idle timeout | Yes | Hosted sandboxes on several providers |
 
 ## Related Projects
 

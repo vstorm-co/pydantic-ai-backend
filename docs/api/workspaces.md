@@ -2,7 +2,7 @@
 
 Pydantic AI workspace capabilities backed by this library's sandboxes. See
 [Workspaces](../concepts/workspaces.md) for the concepts. Needs the `workspaces`
-extra, plus the provider's own (`docker`, `kubernetes`, `daytona`, `boxd`).
+extra, plus the provider's own (`docker`, `kubernetes`, `daytona`, `sandboxplease`, `boxd`).
 
 ## DockerWorkspace
 
@@ -127,3 +127,22 @@ extra, plus the provider's own (`docker`, `kubernetes`, `daytona`, `boxd`).
         - run
         - purge
         - aclose
+
+## SandboxPleaseWorkspace
+
+::: pydantic_ai_backends.workspaces.SandboxPleaseWorkspace
+    options:
+      show_root_heading: true
+      members:
+        - backend
+        - get_workspace
+        - destroy
+
+::: pydantic_ai_backends.workspaces.SandboxPleaseWorkspaceBackend
+    options:
+      show_root_heading: true
+      members:
+        - ref
+        - working_dir
+        - run
+        - purge

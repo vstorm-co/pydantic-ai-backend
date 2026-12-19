@@ -22,7 +22,7 @@ result = agent.run_sync("Create hello.py and run it")
 | Module | Description |
 |--------|-------------|
 | [Capability](capability.md) | `ConsoleCapability`: the console tools as one capability |
-| [Workspaces](workspaces.md) | Docker, sandboxd, Kubernetes, Daytona, boxd and state-document workspaces |
+| [Workspaces](workspaces.md) | Docker, sandboxd, Kubernetes, Daytona, boxd, SandboxPlease and state-document workspaces |
 | [Permissions](permissions.md) | Rulesets, presets and the permission checker |
 | [Docker](docker.md) | `DockerSandbox`, `SessionManager`, built-in runtimes |
 | [Kubernetes](kubernetes.md) | `KubernetesPodSandbox` |
@@ -47,6 +47,7 @@ from pydantic_ai_backends import (
     DockerWorkspace,
     KubernetesWorkspace,
     SandboxdWorkspace,
+    SandboxPleaseWorkspace,
     StateWorkspace,
 )
 
@@ -86,6 +87,27 @@ in it under the workspace contract.
       members:
         - run_command
         - stop_command
+
+### DeclaresCommands
+
+What a workspace backend implements to tell the model which commands its
+environment provides. `DockerWorkspaceBackend` implements it from its runtime.
+
+::: pydantic_ai_backends.protocol.DeclaresCommands
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.types.CommandDeclaration
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.get_available_commands_prompt
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.render_command_declaration
+    options:
+      show_root_heading: true
 
 ### SandboxUnavailableError
 

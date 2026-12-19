@@ -20,7 +20,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,6 +44,7 @@ from pydantic_ai_backends.toolsets.console import (
     DEFAULT_MAX_IMAGE_BYTES,
     EditFormat,
     create_console_toolset,
+    get_available_commands_prompt,
     get_console_system_prompt,
 )
 from pydantic_ai_backends.toolsets.descriptions import DEFAULT_PROFILE, Profile, ToolText
@@ -216,9 +217,17 @@ class ConsoleCapability(AbstractCapability[Any]):
         """Return the console toolset."""
         return self._toolset
 
-    def get_instructions(self) -> str:
-        """Return console tool usage instructions."""
-        return get_console_system_prompt(edit_format=self.edit_format)
+    def get_instructions(self) -> list[str | Callable[[RunContext[Any]], Awaitable[str | None]]]:
+        """Return the static tool instructions and a per-run command prompt."""
+        return [get_console_system_prompt(edit_format=self.edit_format), self._available_commands]
+
+    async def _available_commands(self, ctx: RunContext[Any]) -> str | None:
+        """Describe workspace commands when this capability offers execute."""
+        if not self.include_execute:
+            return None
+        if self._checker is not None and self._checker.check_sync("execute", "*") == "deny":
+            return None
+        return await get_available_commands_prompt(ctx.workspace)
 
     async def prepare_tools(
         self,

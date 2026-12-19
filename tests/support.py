@@ -19,6 +19,7 @@ from pydantic_ai.workspaces import (
 )
 
 from pydantic_ai_backends import StateBackend
+from pydantic_ai_backends.types import CommandDeclaration
 from pydantic_ai_backends.workspaces import StateWorkspaceBackend
 
 
@@ -89,3 +90,14 @@ class Raising:
 async def call(toolset: Any, tool: str, context: RunContext[Any], **args: Any) -> Any:
     """Invoke one registered tool function directly."""
     return await toolset.tools[tool].function_schema.function(context, **args)
+
+
+class DeclaringBackend(LocalWorkspaceBackend):
+    """A local directory whose backend declares what it provides to run."""
+
+    def __init__(self, declaration: CommandDeclaration | None, path: Path | None = None) -> None:
+        super().__init__(path or Path.cwd())
+        self.declaration = declaration
+
+    async def command_declaration(self) -> CommandDeclaration | None:
+        return self.declaration

@@ -7,13 +7,15 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from types import ModuleType
+from unittest.mock import AsyncMock
 
 import pytest
 from pydantic_ai import RunContext
 from pydantic_ai.workspaces import Workspace, WorkspaceError
 
-from pydantic_ai_backends.toolsets import _events
-from tests.support import Raising, ctx, document
+from pydantic_ai_backends import create_console_toolset
+from pydantic_ai_backends.toolsets import _events, _tracking
+from tests.support import Raising, call, ctx, document
 
 
 @dataclass
@@ -68,3 +70,21 @@ async def test_unavailable_workspace_and_standalone_tools() -> None:
     assert await _events.location(workspace, "/outside") == ("outside", "/")
     await _events.emit_read(ctx(Workspace(Lost(WorkspaceError("gone")))), "a", b"")
     await _events.emit_written(ctx(document()), "b", b"data")
+
+
+@pytest.mark.usefixtures("file_events")
+async def test_no_event_when_readback_cannot_supply_a_hash(monkeypatch: pytest.MonkeyPatch) -> None:
+    emit = AsyncMock()
+    monkeypatch.setattr(RunContext, "emit", emit)
+    monkeypatch.setattr(_tracking, "record_path_read", AsyncMock(return_value=None))
+    tools = create_console_toolset()
+    context = ctx(document({"/notes.md": "first"}))
+
+    assert "first" in await call(tools, "read_file", context, path="notes.md")
+    result = await call(
+        tools, "edit_file", context, path="notes.md", old_string="first", new_string="next"
+    )
+
+    assert result.startswith("Edited")
+    assert await context.workspace.read_bytes("notes.md") == b"next"
+    emit.assert_not_awaited()

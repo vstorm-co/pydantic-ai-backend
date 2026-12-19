@@ -26,9 +26,10 @@ from pydantic_ai.workspaces import (
 )
 
 from pydantic_ai_backends.backends.docker import _exec
+from pydantic_ai_backends.backends.docker.runtimes import BUILTIN_RUNTIMES
 from pydantic_ai_backends.backends.docker.sandbox import DockerSandbox
-from pydantic_ai_backends.protocol import CommandRunner, SandboxUnavailableError
-from pydantic_ai_backends.types import CommandOutcome
+from pydantic_ai_backends.protocol import CommandRunner, DeclaresCommands, SandboxUnavailableError
+from pydantic_ai_backends.types import CommandDeclaration, CommandOutcome, RuntimeConfig
 from pydantic_ai_backends.workspaces import _docker
 from pydantic_ai_backends.workspaces._commands import check_timeout, command_argv, command_result
 from pydantic_ai_backends.workspaces._docker import (
@@ -113,6 +114,11 @@ class _Container:
     stops: list[list[str]] = field(default_factory=list)
     removed: bool = False
     statuses: list[str] = field(default_factory=list)
+    image: str | None = "python:3.12-slim"
+
+    @property
+    def attrs(self) -> dict[str, Any]:
+        return {"Config": {"Image": self.image}}
 
     def exec_run(self, cmd: list[str], **kwargs: Any) -> Any:
         self.stops.append(cmd)
@@ -492,6 +498,92 @@ class TestDockerWorkspace:
         own = capability.get_workspace(ctx, ref=WorkspaceRef(provider="docker", id="x"))
         assert isinstance(own, DockerWorkspaceBackend)
         assert isinstance(capability.get_workspace(ctx, ref=None), DockerWorkspaceBackend)
+
+    async def test_a_new_container_is_described_by_its_runtime_without_io(self) -> None:
+        coding = BUILTIN_RUNTIMES["coding"]
+        backend = DockerWorkspace(runtime="coding").backend()
+        assert isinstance(backend, DeclaresCommands)
+
+        declared = await backend.command_declaration()
+
+        assert declared == CommandDeclaration(
+            commands=tuple(coding.tools),
+            missing=tuple(coding.missing_tools),
+            shell="dash",
+            standard_utilities=True,
+        )
+
+    async def test_a_runtime_declaring_only_missing_ones_claims_no_utilities(self) -> None:
+        custom = RuntimeConfig(name="mine", image="mine:1", missing_tools=["vi"])
+
+        declared = await DockerWorkspace(runtime=custom).backend().command_declaration()
+
+        assert declared == CommandDeclaration(missing=("vi",))
+
+    @pytest.mark.parametrize(
+        "capability",
+        [
+            DockerWorkspace(image="alpine:3.20"),
+            DockerWorkspace(runtime=RuntimeConfig(name="mine", image="mine:1")),
+        ],
+        ids=["bare-image", "runtime-declaring-nothing"],
+    )
+    async def test_nothing_declared_is_nothing_said(self, capability: DockerWorkspace) -> None:
+        assert await capability.backend().command_declaration() is None
+
+    async def test_a_container_created_from_the_runtimes_image_is_described(
+        self, client: _Client
+    ) -> None:
+        client.containers.known[KEPT] = _Container(client.api, image="python:3.12-slim")
+        backend = DockerWorkspace(runtime="python-minimal").backend(
+            WorkspaceRef(provider="docker", id=KEPT)
+        )
+
+        declared = await backend.command_declaration()
+
+        assert declared is not None and "python" in declared.commands
+
+    async def test_a_container_created_under_another_runtime_is_not(self, client: _Client) -> None:
+        """A ref from a run under `deno`, now configured as `python-minimal`."""
+        old = _Container(client.api, image="denoland/deno:alpine")
+        client.containers.known[KEPT] = old
+        backend = DockerWorkspace(runtime="python-minimal").backend(
+            WorkspaceRef(provider="docker", id=KEPT)
+        )
+
+        assert await backend.command_declaration() is None
+        old.image = "python:3.12-slim"
+        assert await backend.command_declaration() is None, "checked once per backend"
+
+    async def test_a_configured_container_is_checked_too(self, client: _Client) -> None:
+        client.containers.known["mine"] = _Container(client.api, image="golang:1.23-alpine")
+        capability = DockerWorkspace(runtime="python-minimal", container_name="mine")
+
+        assert await capability.backend().command_declaration() is None
+
+    async def test_a_configured_container_not_created_yet_is_described(
+        self, client: _Client
+    ) -> None:
+        capability = DockerWorkspace(runtime="python-minimal", container_name="mine")
+
+        assert await capability.backend().command_declaration() is not None
+
+    async def test_a_built_runtime_is_matched_by_its_tag(self, client: _Client) -> None:
+        from pydantic_ai_backends.backends.docker._image import image_tag_for
+
+        coding = BUILTIN_RUNTIMES["coding"]
+        client.containers.known[KEPT] = _Container(client.api, image=image_tag_for(coding))
+        backend = DockerWorkspace(runtime=coding).backend(WorkspaceRef(provider="docker", id=KEPT))
+
+        assert await backend.command_declaration() is not None
+
+    async def test_a_container_without_an_image_name_is_trusted(self, client: _Client) -> None:
+        client.containers.known[KEPT] = _Container(client.api, image=None)
+        backend = DockerWorkspace(runtime="python-minimal").backend(
+            WorkspaceRef(provider="docker", id=KEPT)
+        )
+
+        assert await backend.command_declaration() is not None
 
     def test_deferred_loading_is_refused(self) -> None:
         with pytest.raises(UserError, match="defer_loading"):
