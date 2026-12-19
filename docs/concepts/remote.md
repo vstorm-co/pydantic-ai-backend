@@ -1037,6 +1037,31 @@ The broker selects that entrypoint and a dedicated NFS readiness healthcheck on
 port 2049; the service's normal entrypoint remains sandboxd. The exporter
 implements the deployment's filesystem RPC and must be compatible with its gateway.
 
+For an HTTPS gateway signed by an organizational CA, set
+`SANDBOXD_FILESYSTEM_CA_BUNDLE` (`filesystem_ca_bundle`) to an operator-mounted
+PEM CA bundle **inside sandboxd**. Public Mozilla roots remain trusted. The same
+additional certificates are passed directly to the private exporter as
+`PROJECTFS_CA_CERTS`; the agent receives neither this setting nor the binding
+token. The file may contain CA certificates only, no private keys, and is limited
+to 64 KiB. Unreadable or malformed bundles refuse startup. Hostname and expiry
+verification remain enabled; redirects are never followed. Ambient
+`SSL_CERT_FILE` does not override this gateway-specific trust configuration.
+The API client reaching sandboxd has its own HTTPS trust configuration; this
+setting covers sandboxd-to-gateway and exporter-to-gateway transport only.
+
+A changed CA bundle changes the retained binding identity. Explicitly recreate
+its filesystem before reattaching, preserving the agent workspace; never replace
+an active helper or automatically replay interrupted commands.
+
+Service-token callers may inspect `/filesystem-readiness` without creating a
+session, exporter, binding or lease. It reports whether filesystem mounts are
+configured and whether the gateway origin answers over its configured verified
+transport. No binding credential is sent: a non-redirect 401/403/404/405 response
+can prove transport, but does **not** prove file authorization, Docker health or
+mount admission. `/policy` advertises `filesystem_readiness` for feature
+negotiation. Older services omit it; clients must not claim an actual gateway
+transport check from their mount configuration alone.
+
 The application passes `FilesystemBinding(id=..., token=SecretStr(...))` to a
 named `SandboxdWorkspace`. The SDK checks `/policy` before opening a session;
 an old or unconfigured service refuses the binding instead of silently omitting

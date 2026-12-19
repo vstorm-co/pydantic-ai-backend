@@ -559,6 +559,7 @@ class SandboxdConfig:
     # Both operator-owned settings enable the optional additional /project mount.
     filesystem_gateway_url: str | None = None
     filesystem_export_image: str | None = None
+    filesystem_ca_bundle: str | None = None
     policy_overrides: str | None = None
     """JSON file holding a `PolicyUpdate`, re-read while the service runs.
 
@@ -584,6 +585,8 @@ class SandboxdConfig:
             raise ValueError(
                 "filesystem_gateway_url and filesystem_export_image must be configured together"
             )
+        if self.filesystem_ca_bundle is not None and not self.filesystem_gateway_url:
+            raise ValueError("filesystem_ca_bundle requires an enabled filesystem gateway")
         if self.filesystem_gateway_url and not self.persist_containers:
             raise ValueError(
                 "Live filesystem mounts require persist_containers to preserve stopped sessions"
@@ -1933,6 +1936,9 @@ class _Service:
             buildkit=buildkit_available(),
             filesystem_mounts=self.filesystem_mounts is not None,
             filesystem_mount_path=MOUNT_PATH if self.filesystem_mounts is not None else None,
+            filesystem_readiness=True,
+            filesystem_additional_ca=self.filesystem_mounts is not None
+            and self.filesystem_mounts.additional_ca,
             native_files=self.native_reads,
             native_writes=self.native_writes,
             native_realpath=self.native_reads,
@@ -2717,6 +2723,28 @@ ServiceAuth = Depends(_require_service_token)
 AuthorizedSession = Annotated[str, Depends(_authorized_session)]
 
 
+def _register_filesystem_routes(app: FastAPI, service: _Service) -> None:
+    """Read-only filesystem transport diagnostics, separated from session admission."""
+
+    @app.get(
+        "/filesystem-readiness", response_model=wire.FilesystemReadiness, dependencies=[ServiceAuth]
+    )
+    async def get_filesystem_readiness() -> wire.FilesystemReadiness:
+        """Check the configured gateway's verified transport without opening a sandbox.
+
+        No binding token is sent and no project authority is issued. Mount
+        admission still verifies the exact tenant, session and binding proof.
+        """
+        broker = service.filesystem_mounts
+        if broker is None:
+            return wire.FilesystemReadiness(configured=False, gateway_transport_ready=False)
+        return wire.FilesystemReadiness(
+            configured=True,
+            gateway_transport_ready=await service._in_thread(broker.gateway_transport_ready),
+            additional_ca=broker.additional_ca,
+        )
+
+
 def _register_session_routes(app: FastAPI, service: _Service) -> None:
     """Health, plus opening, listing, inspecting and closing sessions."""
 
@@ -3107,6 +3135,7 @@ def create_app(
         filesystem_mounts = FilesystemMountBroker(
             gateway_url=config.filesystem_gateway_url,
             image=config.filesystem_export_image,
+            ca_bundle=config.filesystem_ca_bundle,
             workspace_root=config.workspace_root,
             client=_default_docker_client,
         )
@@ -3158,6 +3187,7 @@ def create_app(
 
     app.state.service = service
     _register_session_routes(app, service)
+    _register_filesystem_routes(app, service)
     _register_workspace_routes(app, service)
     _register_run_routes(app, service)
     interactive = register_interactive_routes(app, service)
