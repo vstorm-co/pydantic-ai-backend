@@ -21,7 +21,7 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.toolsets import FunctionToolset
 from pydantic_ai.workspaces import Workspace
 
-from pydantic_ai_backends.toolsets import _events, _failures, _guard, _ruleset, _tracking
+from pydantic_ai_backends.toolsets import _failures, _guard, _ruleset, _tracking
 from pydantic_ai_backends.toolsets._content import (
     DEFAULT_MAX_DOCUMENT_BYTES as DEFAULT_MAX_DOCUMENT_BYTES,
 )
@@ -44,6 +44,7 @@ from pydantic_ai_backends.toolsets._content import (
     IMAGE_MEDIA_TYPES as IMAGE_MEDIA_TYPES,
 )
 from pydantic_ai_backends.toolsets._content import document_content, downscale_image, image_content
+from pydantic_ai_backends.toolsets._events import emit_read, emit_written
 from pydantic_ai_backends.toolsets._workspace import FileOps, WorkspaceOps
 from pydantic_ai_backends.toolsets.descriptions import (
     CONSOLE_SYSTEM_PROMPT as CONSOLE_SYSTEM_PROMPT,
@@ -358,7 +359,7 @@ def create_console_toolset(  # noqa: C901
             content = await document_content(target, path, max_document_bytes)
         if isinstance(content, BinaryContent):
             # Hash the bytes already read. The file may change before a second read.
-            await _events.emit_read(ctx, path, content.data)
+            await emit_read(ctx, path, content.data)
             if content.is_image:
                 return replace(content, data=downscale_image(content.data))
         return content
@@ -410,7 +411,7 @@ def create_console_toolset(  # noqa: C901
 
             raw = await backend.read_bytes(path)
             _tracking.record_read(view_for(ctx), path, raw)
-            await _events.emit_read(ctx, path, raw)
+            await emit_read(ctx, path, raw)
             return format_hashline_output(raw.decode("utf-8", errors="replace"), offset, limit)
 
     else:
@@ -434,7 +435,7 @@ def create_console_toolset(  # noqa: C901
                 return _failures.steer(ctx, result)
             raw = await _tracking.record_path_read(backend, view_for(ctx), path)
             if raw is not None:
-                await _events.emit_read(ctx, path, raw)
+                await emit_read(ctx, path, raw)
             return result
 
     @described("write_file", requires_approval=write_approval)
@@ -453,7 +454,7 @@ def create_console_toolset(  # noqa: C901
         # be refused as stale.
         data = content.encode("utf-8")
         _tracking.record_read(view_for(ctx), path, data)
-        await _events.emit_written(ctx, path, data)
+        await emit_written(ctx, path, data)
         return f"Wrote {len(content.splitlines())} lines to {result.path}"
 
     if edit_format == "hashline":
@@ -495,7 +496,7 @@ def create_console_toolset(  # noqa: C901
                 written = await backend.write(path, new_text)
                 if written.error:
                     return _failures.steer(ctx, f"Error: {written.error}")
-                await _events.emit_written(ctx, path, new_text.encode("utf-8"))
+                await emit_written(ctx, path, new_text.encode("utf-8"))
                 return f"Edited {written.path}: {summary}"
 
     else:
@@ -531,7 +532,7 @@ def create_console_toolset(  # noqa: C901
                 # edit must not be flagged as stale.
                 edited = await _tracking.record_path_read(backend, view, path)
                 if edited is not None:
-                    await _events.emit_written(ctx, path, edited)
+                    await emit_written(ctx, path, edited)
                 return f"Edited {result.path}: replaced {result.occurrences} occurrence(s)"
 
     @described("glob")

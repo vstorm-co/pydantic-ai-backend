@@ -483,7 +483,7 @@ class DockerSandbox:
         """
         if self._container is None:
             return None
-        config = self._container.attrs.get("Config") or {}
+        config = (self._container.attrs or {}).get("Config") or {}
         user = config.get("User")
         return user if isinstance(user, str) else None
 
@@ -663,12 +663,14 @@ class DockerSandbox:
         if container is None:
             raise BrowserChannelError("The original browser container is no longer running")
         container_id = container.id
-        api = container.client.api
+        client = container.client
+        if client is None:
+            raise BrowserChannelError("The original browser container has no Docker client")
         if not isinstance(container_id, str):
             raise BrowserChannelError("The original browser container has no identity")
         if not await anyio.to_thread.run_sync(self.is_alive) or self._container is not container:
             raise BrowserChannelError("The original browser container is no longer running")
-        channel = await DockerBrowserChannel.open(api, container_id)
+        channel = await DockerBrowserChannel.open(client.api, container_id)
         with self._browser_lock:
             retired = self._browser_closing or self._container is not container
             if not retired:

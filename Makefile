@@ -30,6 +30,7 @@ format:
 # Type checking
 typecheck:
 	uv run pyright
+	uv run ty check
 
 typecheck-mypy:
 	uv run mypy src

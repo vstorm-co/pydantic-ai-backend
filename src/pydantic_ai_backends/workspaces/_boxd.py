@@ -18,7 +18,7 @@ import contextlib
 import shlex
 import time
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -523,7 +523,7 @@ async def _delete(client: AsyncBoxd, id_or_name: str) -> None:
 @contextlib.asynccontextmanager
 async def _one_client(
     shared: AsyncBoxd | None, api_key: str | None, region: str | None
-) -> AsyncIterator[AsyncBoxd]:
+) -> AsyncGenerator[AsyncBoxd, None]:
     if shared is not None:
         yield shared
         return
