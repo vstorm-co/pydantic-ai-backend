@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when the Harness is installed, so `ReportStaleFiles` tracks files read or written
   through `ConsoleCapability`. The Harness stays optional; shell commands run through
   `execute` emit no events.
+- **`BoxdWorkspace`**: an isolated [boxd](https://boxd.sh?ref=pydantic-ai-backend) machine as
+  the run's workspace, with the `boxd` extra. The first operation creates the machine, a ref
+  attaches to it again (starting it when it was stopped), and `destroy(ref)` deletes it. It
+  attaches only to isolated machines. `tests/test_workspace_boxd_conformance.py` runs Pydantic
+  AI's conformance suite against real machines behind `-m boxd`.
 
 ## [0.3.0] - 2026-11-29
 
