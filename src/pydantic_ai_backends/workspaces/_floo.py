@@ -17,7 +17,7 @@ from __future__ import annotations
 import contextlib
 import math
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -30,8 +30,8 @@ from pydantic_ai.workspaces import WorkspaceBackend, WorkspaceRef
 from pydantic_ai_backends._limits import MAX_RUN_OUTPUT_BYTES
 from pydantic_ai_backends._optional import load
 from pydantic_ai_backends.backends._runner import (
-    PARTIAL_OUTPUT_BYTES,
     STOPPER,
+    Sink,
     pid_file,
     wrapped_argv,
 )
@@ -41,6 +41,7 @@ from pydantic_ai_backends.workspaces._container import ContainerWorkspaceBackend
 
 if TYPE_CHECKING:
     from floo_sandbox import Image
+    from floo_sandbox.container_process import ContainerProcess
 
 FLOO_PROVIDER = "floo"
 """`WorkspaceRef.provider` of a Floo workspace."""
@@ -63,6 +64,39 @@ def _gone(error: BaseException) -> bool:
     """Whether `error` is the SDK saying the sandbox is no longer there."""
     exception = _sdk().exception
     return isinstance(error, (exception.NotFoundError, exception.SandboxTerminatedError))
+
+
+async def _collect(process: ContainerProcess[bytes], sink: Sink) -> int | None:
+    """Drain both pipes while the command runs, stopping at their combined byte limit."""
+    failure: Exception | None = None
+    exit_code: int | None = None
+
+    @contextlib.contextmanager
+    def capture_failure() -> Generator[None, None, None]:
+        # Preserve the SDK exception for the workspace error mapping. AnyIO would
+        # otherwise wrap an error leaving one of the tasks in an ExceptionGroup.
+        nonlocal failure
+        try:
+            yield
+        except Exception as error:
+            failure = error
+            group.cancel_scope.cancel()
+
+    async def read(reader: AsyncIterable[bytes], stderr: bool) -> None:
+        with capture_failure():
+            async for chunk in reader:
+                if not sink.add(None if stderr else chunk, chunk if stderr else None):
+                    group.cancel_scope.cancel()
+                    return
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(read, process.stdout, False)
+        group.start_soon(read, process.stderr, True)
+        with capture_failure():
+            exit_code = await process.wait.aio()
+    if failure is not None:
+        raise failure
+    return exit_code
 
 
 class _FlooSandbox:
@@ -96,6 +130,7 @@ class _FlooSandbox:
         try:
             process = await self._sandbox.exec.aio(
                 *wrapped_argv(argv, run_id),
+                text=False,
                 workdir=self._work_dir,
                 env=dict(env) if env else None,
                 timeout=math.ceil(timeout) if timeout is not None else None,
@@ -106,21 +141,13 @@ class _FlooSandbox:
                     f"Floo sandbox {self._sandbox.object_id!r} is gone"
                 ) from error
             raise
-        process.stdin.write_eof()
-        await process.stdin.drain.aio()
-        streams: dict[str, str] = {}
-
-        async def read(name: str, reader: Any) -> None:
-            streams[name] = await reader.read.aio()
-
-        answered = False
+        sink = Sink(limit)
+        exit_code: int | None = None
         try:
             with anyio.move_on_after(timeout) as deadline:
-                async with anyio.create_task_group() as group:
-                    group.start_soon(read, "stdout", process.stdout)
-                    group.start_soon(read, "stderr", process.stderr)
-                    exit_code = await process.wait.aio()
-                answered = True
+                process.stdin.write_eof()
+                await process.stdin.drain.aio()
+                exit_code = await _collect(process, sink)
         except Exception as error:
             if _gone(error):
                 raise SandboxUnavailableError(
@@ -128,19 +155,19 @@ class _FlooSandbox:
                 ) from error
             raise
         finally:
-            if not answered:
+            if exit_code is None or sink.over_limit:
                 await self.stop_command(run_id)
-        if deadline.cancelled_caught or exit_code == -1:
-            # -1 is what the SDK reports for a command that outlived its timeout.
-            return CommandOutcome(stdout="", stderr="", timed_out=True)
-        stdout, stderr = streams.get("stdout", ""), streams.get("stderr", "")
-        if len(stdout.encode()) + len(stderr.encode()) > limit:
-            return CommandOutcome(
-                stdout=stdout[:PARTIAL_OUTPUT_BYTES],
-                stderr=stderr[:PARTIAL_OUTPUT_BYTES],
-                output_limited=True,
-            )
-        return CommandOutcome(stdout=stdout, stderr=stderr, exit_code=exit_code)
+        # The SDK reports -1 when its own timeout expires.
+        timed_out = deadline.cancelled_caught or exit_code == -1
+        stopped = timed_out or sink.over_limit
+        stdout, stderr = sink.text(partial=stopped)
+        return CommandOutcome(
+            stdout=stdout,
+            stderr=stderr,
+            exit_code=None if stopped else exit_code,
+            timed_out=timed_out,
+            output_limited=sink.over_limit and not timed_out,
+        )
 
     async def stop_command(self, run_id: str) -> None:
         """Stop the command started under `run_id`, and everything it started.

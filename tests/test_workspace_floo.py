@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 import types
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,7 +22,9 @@ from pydantic_ai.workspaces import (
     WorkspaceUnavailableError,
 )
 
-from pydantic_ai_backends.workspaces import FlooWorkspace
+from pydantic_ai_backends.workspaces import FlooWorkspace, FlooWorkspaceBackend
+from pydantic_ai_backends.workspaces._floo import _FlooSandbox
+from tests.support import ctx, document
 
 
 class _NotFoundError(Exception):
@@ -46,6 +49,9 @@ class _Call:
 @dataclass
 class _Reader:
     text: str
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield self.text.encode()
 
     @property
     def read(self) -> _Call:
@@ -76,6 +82,7 @@ class _Process:
     stderr_text: str = ""
     exit_code: int = 0
     hang: bool = False
+    wait_error: Exception | None = None
     stdin: _Stdin = field(default_factory=_Stdin)
 
     @property
@@ -89,6 +96,8 @@ class _Process:
     @property
     def wait(self) -> _Call:
         async def wait() -> int:
+            if self.wait_error is not None:
+                raise self.wait_error
             if self.hang:
                 await anyio.sleep(30)
             return self.exit_code
@@ -105,9 +114,10 @@ class _Sandbox:
     execs: list[tuple[tuple[str, ...], dict[str, Any]]] = field(default_factory=list)
     response: _Process = field(default_factory=lambda: _Process(stdout_text="hi\n"))
     error: Exception | None = None
+    poll_error: Exception | None = None
 
     @property
-    def exec(self) -> _Call:  # noqa: A003 - the SDK's name
+    def exec(self) -> _Call:
         async def exec_(*argv: str, **kwargs: Any) -> _Process:
             self.execs.append((argv, kwargs))
             if self.error is not None:
@@ -123,6 +133,8 @@ class _Sandbox:
     @property
     def poll(self) -> _Call:
         async def poll() -> int | None:
+            if self.poll_error is not None:
+                raise self.poll_error
             return self.finished
 
         return _Call(poll)
@@ -140,6 +152,7 @@ class _Sdk:
     sandboxes: dict[str, _Sandbox] = field(default_factory=dict)
     created: list[dict[str, Any]] = field(default_factory=list)
     conflict_once: bool = False
+    create_error: Exception | None = None
 
     def module(self) -> types.ModuleType:
         sdk = self
@@ -159,6 +172,8 @@ class _Sdk:
                 sdk.created.append(
                     {"app": app.name, "name": name, "image": image, "timeout": timeout}
                 )
+                if sdk.create_error is not None:
+                    raise sdk.create_error
                 if sdk.conflict_once:
                     sdk.conflict_once = False
                     sandbox = _Sandbox(f"sbx-{len(sdk.sandboxes)}", name=name)
@@ -215,7 +230,12 @@ async def test_first_operation_creates_a_sandbox_and_runs_in_it(sdk: _Sdk) -> No
     ]
     argv, kwargs = sdk.sandboxes["sbx-0"].execs[-1]
     assert argv[-2:] == ("echo", "hi")
-    assert kwargs == {"workdir": "/home/floo", "env": {"A": "1", "B": "2"}, "timeout": None}
+    assert kwargs == {
+        "text": False,
+        "workdir": "/home/floo",
+        "env": {"A": "1", "B": "2"},
+        "timeout": None,
+    }
 
 
 async def test_attach_to_a_ref_and_destroy_it(sdk: _Sdk) -> None:
@@ -288,10 +308,62 @@ async def test_a_sandbox_gone_during_a_command(sdk: _Sdk) -> None:
 def test_other_providers_and_bad_configuration(sdk: _Sdk) -> None:
     capability = FlooWorkspace()
     other = WorkspaceRef(provider="daytona", id="x")
-    assert capability.get_workspace(None, ref=other) is None  # type: ignore[arg-type]
+    assert capability.get_workspace(ctx(document()), ref=other) is None
+    own = WorkspaceRef(provider="floo", id="sbx-1")
+    backend = capability.get_workspace(ctx(document()), ref=own)
+    assert backend is not None and backend.ref == own
+    with pytest.raises(ValueError, match="timeout"):
+        FlooWorkspaceBackend(timeout=-1)
     with pytest.raises(ValueError, match="expected a 'floo'"):
         capability.backend(WorkspaceRef(provider="daytona", id="x"))
     with pytest.raises(UserError, match="timeout"):
         FlooWorkspace(timeout=0)
     with pytest.raises(UserError, match="defer_loading"):
         FlooWorkspace(defer_loading=True)
+
+
+async def test_validation_and_cleanup_before_first_use(sdk: _Sdk) -> None:
+    capability = FlooWorkspace()
+    await capability.backend().purge()
+    with pytest.raises(ValueError, match="expected a 'floo'"):
+        await capability.destroy(WorkspaceRef(provider="other", id="sbx-1"))
+    with pytest.raises(ValueError, match="argv"):
+        await _FlooSandbox(_Sandbox("test"), "/work").run_command([], run_id="empty")
+    assert not sdk.created
+
+
+async def test_sdk_errors_during_create_and_attach_propagate(sdk: _Sdk) -> None:
+    sdk.create_error = RuntimeError("quota exceeded")
+    with pytest.raises(RuntimeError, match="quota exceeded"):
+        await FlooWorkspace(sandbox_name="example").backend().working_dir()
+    sdk.sandboxes["id"] = _Sandbox("id", poll_error=RuntimeError("poll failed"))
+    with pytest.raises(RuntimeError, match="poll failed"):
+        await FlooWorkspace().backend(WorkspaceRef(provider="floo", id="id")).working_dir()
+
+
+async def test_command_errors_are_classified_and_cleaned_up(sdk: _Sdk) -> None:
+    backend = FlooWorkspace().backend()
+    await backend.working_dir()
+    sandbox = sdk.sandboxes["sbx-0"]
+    sandbox.error = RuntimeError("exec failed")
+    with pytest.raises(RuntimeError, match="exec failed"):
+        await backend.run(["true"])
+    sandbox.error = None
+    sandbox.response = _Process(wait_error=RuntimeError("wait failed"))
+    with pytest.raises(RuntimeError, match="wait failed"):
+        await backend.run(["true"])
+    sandbox.response = _Process(wait_error=_TerminatedError())
+    with pytest.raises(WorkspaceUnavailableError, match="went away"):
+        await backend.run(["true"])
+    assert sum("kill -TERM" in arg for argv, _ in sandbox.execs for arg in argv) == 2
+
+
+async def test_combined_stream_limit_stops_a_running_command(sdk: _Sdk) -> None:
+    sandbox = _Sandbox("test", response=_Process(stdout_text="ab", stderr_text="é", hang=True))
+    with anyio.fail_after(2):
+        result = await _FlooSandbox(sandbox, "/work").run_command(
+            ["test"], run_id="combined", output_limit=3
+        )
+    assert result.output_limited and not result.timed_out and result.exit_code is None
+    assert (result.stdout, result.stderr) == ("ab", "é")
+    assert any("kill -TERM" in arg for argv, _ in sandbox.execs for arg in argv)
