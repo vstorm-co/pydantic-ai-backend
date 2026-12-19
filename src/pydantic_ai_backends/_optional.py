@@ -20,6 +20,7 @@ EXTRAS: dict[str, str] = {
     "pypdf": "docker",
     "httpx": "remote",
     "kubernetes": "kubernetes",
+    "floo_sandbox": "floo",
     "sandboxplease": "sandboxplease",
     "PIL": "images",
 }

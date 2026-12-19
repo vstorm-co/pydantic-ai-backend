@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <b>Pydantic AI workspaces</b> &nbsp;&bull;&nbsp; <b>Docker / sandboxd / Kubernetes / Daytona / State</b> &nbsp;&bull;&nbsp; <b>Browser use & computer use</b> &nbsp;&bull;&nbsp; <b>Console tools & permissions</b> &nbsp;&bull;&nbsp; <b>No docker-in-docker</b>
+  <b>Pydantic AI workspaces</b> &nbsp;&bull;&nbsp; <b>Docker / sandboxd / Kubernetes / Daytona / boxd / Floo / SandboxPlease / State</b> &nbsp;&bull;&nbsp; <b>Browser use & computer use</b> &nbsp;&bull;&nbsp; <b>Console tools & permissions</b> &nbsp;&bull;&nbsp; <b>No docker-in-docker</b>
 </p>
 
 ---
@@ -88,6 +88,7 @@ pip install "pydantic-ai-backend[console]"
 pip install "pydantic-ai-backend[workspaces,docker]"      # DockerWorkspace
 pip install "pydantic-ai-backend[workspaces,kubernetes]"  # KubernetesWorkspace
 pip install "pydantic-ai-backend[workspaces,daytona]"     # DaytonaWorkspace
+pip install "pydantic-ai-backend[workspaces,floo]"        # FlooWorkspace
 pip install "pydantic-ai-backend[workspaces,boxd]"        # BoxdWorkspace
 pip install "pydantic-ai-backend[workspaces,sandboxplease]"  # SandboxPleaseWorkspace
 pip install "pydantic-ai-backend[workspaces]"             # SandboxdWorkspace, StateWorkspace
@@ -187,6 +188,7 @@ agent = Agent(
 | `SandboxdWorkspace` | A container behind the `sandboxd` service | Yes | Containerised apps that must not hold the Docker socket |
 | `KubernetesWorkspace` | A pod, through `pods/exec` | Yes | Sandboxes scheduled by a cluster |
 | `DaytonaWorkspace` | A Daytona sandbox | Yes | Hosted sandboxes |
+| `FlooWorkspace` | A [Floo](https://getfloo.com) sandbox | Yes | Hosted workspaces that keep files while compute is idle |
 | `BoxdWorkspace` | An isolated [boxd](https://boxd.sh?ref=pydantic-ai-backend) machine | Yes | Hosted VMs that keep their disk between runs |
 | `SandboxPleaseWorkspace` | A [SandboxPlease](https://sandboxplease.com) sandbox, on the provider it routes to | Yes | Hosted sandboxes on several providers through one key |
 

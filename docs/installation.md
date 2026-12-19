@@ -28,6 +28,7 @@ Every workspace and the console tools need Pydantic AI 2.52 or newer.
 | `docker` | `DockerWorkspace`, `DockerSandbox` | `docker` |
 | `kubernetes` | `KubernetesWorkspace` | `kubernetes` |
 | `daytona` | `DaytonaWorkspace` | `daytona` |
+| `floo` | `FlooWorkspace` | `floo-sandbox` |
 | `boxd` | `BoxdWorkspace` | `boxd` |
 | `sandboxplease` | `SandboxPleaseWorkspace` | `sandboxplease` |
 | `remote` | `WorkspaceArchive`, reading a `sandboxd` workspace without a sandbox | `httpx` |
@@ -75,6 +76,11 @@ Set your Daytona API key, or pass a `DaytonaConfig` to `DaytonaWorkspace(config=
 ```bash
 export DAYTONA_API_KEY=your-api-key
 ```
+
+### Floo (for FlooWorkspace)
+
+Set `FLOO_API_KEY` in the application environment. For a personal key, set
+`FLOO_ORG_ID` as well. See [Floo](concepts/floo.md) for sandbox lifetimes and reattachment.
 
 ### boxd (for BoxdWorkspace)
 

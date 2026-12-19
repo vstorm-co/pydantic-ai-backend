@@ -160,6 +160,7 @@ nav:
     - Desktop environments: desktop.md
     - Kubernetes: concepts/kubernetes.md
     - Daytona: concepts/daytona.md
+    - Floo: concepts/floo.md
     - boxd: concepts/boxd.md
     - SandboxPlease: concepts/sandboxplease.md
   - Examples:

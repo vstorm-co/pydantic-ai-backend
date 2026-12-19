@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   attaches to it again (starting it when it was stopped), and `destroy(ref)` deletes it. It
   attaches only to isolated machines. `tests/test_workspace_boxd_conformance.py` runs Pydantic
   AI's conformance suite against real machines behind `-m boxd`.
+- `FlooWorkspace` creates a Floo sandbox on first use and reconnects by name or
+  workspace reference. Install the `floo` extra alongside `workspaces` to use it.
+  Commands share a byte limit across stdout and stderr and stop on overflow.
 - Built-in Docker runtimes declare `tools`, `missing_tools` and `shell` for
   `ConsoleCapability` to include when the model can execute commands (#152).
   Updating these fields leaves the image tag unchanged.
