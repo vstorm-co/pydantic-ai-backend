@@ -3,7 +3,7 @@
 A workspace is the environment an agent run works in, which every tool reaches
 through `ctx.workspace`. This library supplies workspaces Pydantic AI does not
 ship — a Docker container, a `sandboxd` session, a Kubernetes pod, a Daytona
-sandbox, a JSON document — and `ConsoleCapability`, file and shell tools that run
+sandbox, a boxd machine, a JSON document — and `ConsoleCapability`, file and shell tools that run
 in whichever workspace the run has.
 
 Requires `pip install "pydantic-ai-backend[console]"`; each workspace names its
@@ -95,6 +95,8 @@ if TYPE_CHECKING:
     )
     from pydantic_ai_backends.toolsets.descriptions import TOOL_TEXT, Profile, ToolText
     from pydantic_ai_backends.workspaces import (
+        BoxdWorkspace,
+        BoxdWorkspaceBackend,
         DaytonaWorkspace,
         DaytonaWorkspaceBackend,
         DockerWorkspace,
@@ -110,6 +112,8 @@ if TYPE_CHECKING:
 _LAZY_MODULES: dict[str, tuple[str, ...]] = {
     "pydantic_ai_backends._confined": ("ConfinedWorkspace", "WorkspacePathError"),
     "pydantic_ai_backends.workspaces": (
+        "BoxdWorkspace",
+        "BoxdWorkspaceBackend",
         "DaytonaWorkspace",
         "DaytonaWorkspaceBackend",
         "DockerWorkspace",
@@ -186,7 +190,7 @@ _LAZY_MODULES: dict[str, tuple[str, ...]] = {
 """Exports loaded on first use, grouped by the module that defines them.
 
 Importing these eagerly would pull in optional dependencies — docker, kubernetes,
-daytona, httpx, pydantic-ai — that most callers do not have installed.
+daytona, boxd, httpx, pydantic-ai — that most callers do not have installed.
 """
 
 _LAZY_IMPORTS = {name: module for module, names in _LAZY_MODULES.items() for name in names}
@@ -230,6 +234,8 @@ __all__ = [
     "SandboxDesktop",
     "ConsoleCapability",
     "ConsoleToolset",
+    "BoxdWorkspace",
+    "BoxdWorkspaceBackend",
     "DaytonaWorkspace",
     "DaytonaWorkspaceBackend",
     "DockerSandbox",
