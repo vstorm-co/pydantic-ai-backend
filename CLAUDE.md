@@ -6,9 +6,8 @@ Guidance for Claude Code when working on this repository.
 
 **pydantic-ai-backend** manages agent environments: Pydantic AI workspaces
 (Docker, sandboxd, Kubernetes, Daytona, boxd, Floo, SandboxPlease, a JSON state document), console tools,
-Browser use and Computer use backends. The interactive APIs target the planned 0.3.0 release; local wheels remain
-the validation artifact before publication. It is designed to work with pydantic-ai and
-pydantic-deep; native browser/desktop operations do not require a model call.
+and browser and desktop backends. It works with Pydantic AI and pydantic-deep.
+Native browser and desktop operations do not require a model call.
 
 Key pattern: **Pydantic AI workspaces** — tools reach the environment through
 `ctx.workspace`; a workspace capability supplies it. This library has no file-operation

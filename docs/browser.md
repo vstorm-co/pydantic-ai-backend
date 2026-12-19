@@ -5,13 +5,12 @@ choose actions with a model or impose an application's authorization policy.
 Install its optional transport dependencies:
 
 ```bash
-pip install 'pydantic-ai-backend[browser]==0.3.0'
+pip install 'pydantic-ai-backend[browser]==0.4.0'
 ```
 
 ## Managed browser in sandboxd
 
-This API targets the planned 0.3.0 release. The install command above requires
-publication to PyPI. Use the matching sandboxd service version.
+Use the matching `sandboxd` service version.
 Configure an allowed `browser` runtime on the service and create its sandboxd
 session first. The runtime must set `SANDBOXD_BROWSER_PROXY` to its operator-owned
 HTTP proxy and join an isolated network that can reach only that proxy. Browser
@@ -81,7 +80,7 @@ requires explicitly ending the existing environment first.
 
 ## Remembering sign-ins after sleep
 
-Persistent profiles are opt-in in version 0.3.0. Set
+Persistent profiles are opt-in. Set
 `SANDBOXD_PERSIST_BROWSER_PROFILES=true` and `SANDBOXD_WORKSPACE_ROOT` on sandboxd,
 then pass `profile_key` to `SandboxdBrowser.start()`. Generate it once with
 `base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()` and store it in your
@@ -227,8 +226,7 @@ Live registries and scoped session credentials are currently in memory. Restarti
 sandboxd does not restore those identities or authorize old session tokens.
 Applications must retain cleanup journals and operators must reconcile outstanding
 resources after service outages; the watchdog bounds their remaining browser
-lifetime, but does not restore them. Version 0.3.0 does not provide durable
-interactive-session recovery.
+lifetime, but does not restore them. Durable interactive-session recovery is unavailable.
 
 ## Live acceptance
 

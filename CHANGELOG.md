@@ -7,43 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 ### Added
 
-- **`SandboxPleaseWorkspace`**: a [SandboxPlease](https://sandboxplease.com) sandbox as the
-  run's workspace, with the `sandboxplease` extra. `sandbox`, `size`, `provider` routing
-  preferences and `template` are passed to the API as they are. The first operation creates
-  the sandbox, a ref attaches to it again (resuming it when it was paused), and
-  `destroy(ref)` kills it. `tests/test_workspace_sandboxplease_conformance.py` runs Pydantic
-  AI's conformance suite against real sandboxes behind `-m sandboxplease`.
-- Operator-owned organizational CA bundles for live filesystem gateways extend
-  public roots in both sandboxd admission and the Rust exporter, preserving
-  hostname and expiry verification. CA changes fence retained mounts.
-- Authenticated, read-only filesystem transport readiness with additive policy
-  negotiation; diagnostics do not create sessions, bindings or leases.
-- Console file tools emit Pydantic AI Harness's `FileReadEvent` and `FileWrittenEvent`
-  when the Harness is installed, so `ReportStaleFiles` tracks files read or written
-  through `ConsoleCapability`. The Harness stays optional; shell commands run through
-  `execute` emit no events.
-- **`BoxdWorkspace`**: an isolated [boxd](https://boxd.sh?ref=pydantic-ai-backend) machine as
-  the run's workspace, with the `boxd` extra. The first operation creates the machine, a ref
-  attaches to it again (starting it when it was stopped), and `destroy(ref)` deletes it. It
-  attaches only to isolated machines. `tests/test_workspace_boxd_conformance.py` runs Pydantic
-  AI's conformance suite against real machines behind `-m boxd`.
-- `FlooWorkspace` creates a Floo sandbox on first use and reconnects by name or
-  workspace reference. Install the `floo` extra alongside `workspaces` to use it.
-  Commands share a byte limit across stdout and stderr and stop on overflow.
-- Built-in Docker runtimes declare `tools`, `missing_tools` and `shell` for
-  `ConsoleCapability` to include when the model can execute commands (#152).
-  Updating these fields leaves the image tag unchanged.
-- Custom backends can implement `DeclaresCommands` to return a `CommandDeclaration`.
-  Custom instructions can use `get_available_commands_prompt` or `render_command_declaration`.
+- Three hosted workspaces support the same console tools and `WorkspaceRef` API.
+  Install `workspaces` and the extra for your provider.
+  - `BoxdWorkspace` creates isolated boxd machines and restarts stopped machines
+    when you reconnect. Use the `boxd` extra (#170).
+  - `SandboxPleaseWorkspace` creates or resumes sandboxes with your provider,
+    size and template preferences. Use the `sandboxplease` extra (#178).
+  - `FlooWorkspace` creates a sandbox on first use and reconnects by name or
+    reference. It stops commands when their combined output exceeds the byte
+    limit. Use the `floo` extra (#183).
+- `ConsoleCapability` emits `FileReadEvent` and `FileWrittenEvent` when Pydantic AI
+  Harness is installed. `ReportStaleFiles` can now detect changes to files the
+  model read or wrote with the console tools. Commands run through `execute`
+  do not emit file events (#173, thanks @dmzjb).
+- Built-in Docker runtimes declare `tools`, `missing_tools` and `shell` so the
+  model knows which commands it can use. Changes to these declarations leave
+  the image tag unchanged. Custom backends can implement `DeclaresCommands`
+  and return a `CommandDeclaration` (#172).
+- Operators can extend the public trust roots for live filesystem gateways
+  with an organizational CA bundle. Both sandboxd and the Rust exporter keep
+  hostname and expiry checks. Changes to the bundle fence retained mounts.
+  An authenticated, read-only readiness check tests the transport without
+  creating a session, binding or lease (#169).
 
 ### Changed
 
-- `ConsoleCapability.get_instructions()` returns a list (the static prompt, then
-  an async per-run instruction) rather than a single string. A subclass that
-  post-processes the text should call `get_console_system_prompt(edit_format=...)`
-  for the static part, and keep the second item to retain the per-run one.
+- **Upgrade note for subclasses of `ConsoleCapability`**. `get_instructions()`
+  now returns a list containing a static prompt and an async instruction for
+  each run. If you process the prompt as a string, use
+  `get_console_system_prompt(edit_format=...)` for that string and keep the
+  second list item to retain the runtime instructions. Custom prompts can
+  use `get_available_commands_prompt` or `render_command_declaration` (#172).
+- CI runs Pyright and ty. The local mypy check remains available (#175, #187).
+- Updated the Rust toolchain, exporter dependencies, Ruff and setup-uv
+  (#166, #171, #176, #177, #180, #181, #182, #184, #186).
+
+### Documentation and tests
+
+- Added a hosted CDP connection example (#174) and verified desktop writes
+  before the managed environment benchmark goes idle (#168).
 
 ## [0.3.0] - 2026-11-29
 

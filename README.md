@@ -46,8 +46,6 @@
 
 **Pydantic AI Backend** manages environments where agents work: sandboxes for code and files, browser sessions for web automation, and desktops for computer use. Applications can use the native Browser/Desktop APIs without a model call. Pydantic AI workspace integrations and the console toolset connect agents to those environments.
 
-> **Version 0.3.0:** Browser/Desktop APIs and managed interactive sessions are included in the planned 0.3.0 release. The installation commands below target that version and require its publication to PyPI.
-
 `sandboxd` owns container admission, resource limits and idle retirement. Browser sessions have exact context/tab identities, private debugger transport, and idle/maximum-lifetime policies; desktop adapters provide screenshots, physical input and application launching. Your application retains tenant authorization, user consent, model tools and UI. Workspace files, retained browser profiles, Desktop HOME and unsaved live state have separate lifetimes.
 
 ![pydantic-ai-backend by layer: the agent's tools call ctx.workspace, Pydantic AI's contract, and a workspace from this library or from Pydantic AI answers it](assets/architecture.png)
@@ -102,16 +100,13 @@ pip install "pydantic-ai-backend[remote]"
 
 ## Browser use and computer use
 
-For the planned 0.3.0 release, install these extras after publication to PyPI:
+Install the extras for your application and the matching version of `sandboxd` on its service host.
 
 ```bash
-pip install "pydantic-ai-backend[browser,desktop,workspaces]==0.3.0"
+pip install "pydantic-ai-backend[browser,desktop,workspaces]==0.4.0"
 # Install sandboxd separately on its service host.
-pip install "pydantic-ai-backend[server]==0.3.0"
+pip install "pydantic-ai-backend[server]==0.4.0"
 ```
-
-Use the matching service version for managed Browser/Desktop APIs. Before
-publication, validate a local wheel and retain its SHA-256 with test results.
 
 | API | What it owns | What closing means |
 | --- | --- | --- |

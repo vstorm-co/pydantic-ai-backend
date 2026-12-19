@@ -242,17 +242,14 @@ own host before promising anyone a density number.
 
 ## Browser and computer use
 
-These APIs target the planned 0.3.0 release. After publication, install the extras
-required by your application:
+Install the extras required by your application. For managed sessions, use the
+same version of the library and the `sandboxd` service.
 
 ```bash
-pip install "pydantic-ai-backend[browser,desktop,workspaces]==0.3.0"
+pip install "pydantic-ai-backend[browser,desktop,workspaces]==0.4.0"
 # On the sandboxd service host:
-pip install "pydantic-ai-backend[server]==0.3.0"
+pip install "pydantic-ai-backend[server]==0.4.0"
 ```
-
-Use the matching service version for managed Browser/Desktop APIs. Before
-publication, validate a local wheel and keep its checksum with test results.
 
 - [Browser environments](browser.md): managed private Chromium or a vetted CDP service.
 - [Desktop environments](desktop.md): screenshots and native input over an existing workspace or operator-owned daemon.
