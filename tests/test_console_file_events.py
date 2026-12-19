@@ -153,7 +153,7 @@ def _png() -> bytes:
     from PIL import Image
 
     buffer = io.BytesIO()
-    Image.new("RGB", (2, 2), "red").save(buffer, format="PNG")
+    Image.new("RGB", (2048, 2), "red").save(buffer, format="PNG")
     return buffer.getvalue()
 
 
@@ -200,7 +200,9 @@ class TestRead:
 
     async def test_an_image_read_hashes_the_file_not_the_image_sent(self):
         png = _png()
-        _, workspace = _state({"/dot.png": png})
+        state = _Vanishing(gone_at=2)
+        state.write_bytes("/dot.png", png)
+        workspace = StateWorkspace(store={"doc": state})
 
         events, _ = await _run(
             workspace,
@@ -208,6 +210,7 @@ class TestRead:
             console=ConsoleCapability(image_support=True),
         )
 
+        assert state.reads == 1
         assert _bare(events) == [
             FileReadEvent(path="dot.png", root_dir="/", content_hash=_sha(png))
         ]

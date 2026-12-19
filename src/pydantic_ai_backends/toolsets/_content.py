@@ -79,7 +79,7 @@ async def image_content(
         return raw
 
     media_type = IMAGE_MEDIA_TYPES.get(extension, "application/octet-stream")
-    return BinaryContent(data=downscale_image(raw), media_type=media_type)  # pyright: ignore[reportCallIssue]
+    return BinaryContent(data=raw, media_type=media_type)  # pyright: ignore[reportCallIssue]
 
 
 async def document_content(

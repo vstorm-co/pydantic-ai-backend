@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import posixpath
 import weakref
 from typing import Any, Literal
 
@@ -73,7 +74,8 @@ async def location(workspace: Workspace, path: str) -> tuple[str, str]:
     may reach, `root_dir` is the filesystem root. Either way `path` is never
     absolute, and joining it onto `root_dir` names the file the tool opened.
     """
-    paths = workspace.paths
+    # Older Workspace.resolve implementations always use POSIX paths.
+    paths = getattr(workspace, "paths", posixpath)
     working_dir = await workspace.working_dir()
     resolved = await workspace.resolve(path)
     inside = paths.join(working_dir, "")

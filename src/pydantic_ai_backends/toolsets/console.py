@@ -5,9 +5,10 @@ from __future__ import annotations
 import functools
 import weakref
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, cast
 
-from pydantic_ai import RunContext
+from pydantic_ai import BinaryContent, RunContext
 from pydantic_ai.exceptions import (
     ApprovalRequired,
     CallDeferred,
@@ -42,7 +43,7 @@ from pydantic_ai_backends.toolsets._content import (
 from pydantic_ai_backends.toolsets._content import (
     IMAGE_MEDIA_TYPES as IMAGE_MEDIA_TYPES,
 )
-from pydantic_ai_backends.toolsets._content import document_content, image_content
+from pydantic_ai_backends.toolsets._content import document_content, downscale_image, image_content
 from pydantic_ai_backends.toolsets._workspace import FileOps, WorkspaceOps
 from pydantic_ai_backends.toolsets.descriptions import (
     CONSOLE_SYSTEM_PROMPT as CONSOLE_SYSTEM_PROMPT,
@@ -348,17 +349,18 @@ def create_console_toolset(  # noqa: C901
 
     async def binary_content(
         ctx: RunContext[Any], target: FileOps, path: str
-    ) -> Any | None:  # pragma: no cover - exercised through read_file
+    ) -> BinaryContent | str | None:
         """Image or document content for `path`, when either is enabled."""
         content = None
         if image_support:
             content = await image_content(target, path, max_image_bytes)
         if content is None and document_support:
             content = await document_content(target, path, max_document_bytes)
-        if content is not None and not isinstance(content, str):
-            # The model was sent the file, perhaps downscaled; the event hashes
-            # the file itself, which is what a listener reads back to compare.
-            await _events.emit_read(ctx, path, await target.read_bytes(path))
+        if isinstance(content, BinaryContent):
+            # Hash the bytes already read. The file may change before a second read.
+            await _events.emit_read(ctx, path, content.data)
+            if content.is_image:
+                return replace(content, data=downscale_image(content.data))
         return content
 
     @described("ls")
