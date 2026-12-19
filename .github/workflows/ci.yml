@@ -122,8 +122,10 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
 
+      # Harness requires one exact slim version. The Python matrix runs the
+      # integration tests with that pair. Here slim varies independently.
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-extras --no-install-package pydantic-ai-harness
 
       - name: Install pydantic-ai ${{ matrix.pydantic-ai }}
         run: |

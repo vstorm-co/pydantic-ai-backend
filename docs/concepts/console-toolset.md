@@ -175,6 +175,50 @@ an `old_string` twice would kill a run that would otherwise have carried on. The
 worst case here is the behaviour this library had before — an error string the
 model reads and adapts to.
 
+## File Events
+
+When [Pydantic AI Harness](https://github.com/pydantic/pydantic-ai/tree/main/src/pydantic_ai_harness)
+is installed, the console tools emit its `FileReadEvent` and `FileWrittenEvent`, so
+capabilities that track files the model has seen — such as `ReportStaleFiles` — see the
+console tools' reads and writes as they see the Harness's own `FileSystem` tools:
+
+```python
+from pydantic_ai import Agent
+from pydantic_ai_harness import ReportStaleFiles
+
+from pydantic_ai_backends import ConsoleCapability, DockerWorkspace
+
+agent = Agent(
+    "anthropic:claude-opus-5-5",
+    capabilities=[DockerWorkspace(), ConsoleCapability(), ReportStaleFiles()],
+)
+```
+
+Before each model request `ReportStaleFiles` reads the files back, and tells the model
+which ones changed or were deleted since it last read or wrote them.
+
+| Tool | Event | Emitted when |
+|------|-------|--------------|
+| `read_file` | `FileReadEvent` | the file was read, including as an image or document |
+| `write_file` | `FileWrittenEvent` | the file was written, even with the content it already had |
+| `edit_file`, `hashline_edit` | `FileWrittenEvent` | the edit was written |
+
+A failed call emits nothing. `content_hash` is the hash of the whole file, whichever
+lines `read_file` returned. `path` is relative to `root_dir`, which is the working
+directory with its symlinks resolved, or `/` for a file outside it.
+
+!!! warning "Shell commands are not covered"
+    Only the file tools above emit events. A file that `execute` reads or changes —
+    `cat`, `sed -i`, a redirect, a formatter, a `git checkout` — produces none, so
+    `ReportStaleFiles` neither starts tracking it nor learns the model saw its new
+    content. A file the model read through `read_file` is still checked, whatever
+    changed it afterwards. `ls`, `glob` and `grep` emit nothing either.
+
+The events come from `ConsoleCapability`: Pydantic AI lets only a capability's tools
+emit a capability's events, so a bare `create_console_toolset()` passed in `toolsets=`
+works as before and emits nothing. Without the Harness — it is not a dependency of this
+package, and it needs Python 3.11 — the tools emit nothing and do no work towards it.
+
 ## Permission-based Configuration
 
 For fine-grained control, use the permission system:

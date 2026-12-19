@@ -5,9 +5,10 @@ from __future__ import annotations
 import functools
 import weakref
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, cast
 
-from pydantic_ai import RunContext
+from pydantic_ai import BinaryContent, RunContext
 from pydantic_ai.exceptions import (
     ApprovalRequired,
     CallDeferred,
@@ -43,7 +44,8 @@ from pydantic_ai_backends.toolsets._content import (
 from pydantic_ai_backends.toolsets._content import (
     IMAGE_MEDIA_TYPES as IMAGE_MEDIA_TYPES,
 )
-from pydantic_ai_backends.toolsets._content import document_content, image_content
+from pydantic_ai_backends.toolsets._content import document_content, downscale_image, image_content
+from pydantic_ai_backends.toolsets._events import emit_read, emit_written
 from pydantic_ai_backends.toolsets._workspace import FileOps, WorkspaceOps
 from pydantic_ai_backends.toolsets.descriptions import (
     CONSOLE_SYSTEM_PROMPT as CONSOLE_SYSTEM_PROMPT,
@@ -349,16 +351,20 @@ def create_console_toolset(  # noqa: C901
         return register
 
     async def binary_content(
-        target: FileOps, path: str
-    ) -> Any | None:  # pragma: no cover - exercised through read_file
+        ctx: RunContext[Any], target: FileOps, path: str
+    ) -> BinaryContent | str | None:
         """Image or document content for `path`, when either is enabled."""
+        content = None
         if image_support:
-            image = await image_content(target, path, max_image_bytes)
-            if image is not None:
-                return image
-        if document_support:
-            return await document_content(target, path, max_document_bytes)
-        return None
+            content = await image_content(target, path, max_image_bytes)
+        if content is None and document_support:
+            content = await document_content(target, path, max_document_bytes)
+        if isinstance(content, BinaryContent):
+            # Hash the bytes already read. The file may change before a second read.
+            await emit_read(ctx, path, content.data)
+            if content.is_image:
+                return replace(content, data=downscale_image(content.data))
+        return content
 
     @described("ls")
     @_degrade_on_error
@@ -391,7 +397,7 @@ def create_console_toolset(  # noqa: C901
             limit: int = 2000,
         ) -> Any:
             """Read file content with hashline tags."""
-            binary = await binary_content(backend_for(ctx), path)
+            binary = await binary_content(ctx, backend_for(ctx), path)
             if binary is not None:
                 return binary
 
@@ -407,6 +413,7 @@ def create_console_toolset(  # noqa: C901
 
             raw = await backend.read_bytes(path)
             _tracking.record_read(view_for(ctx), path, raw)
+            await emit_read(ctx, path, raw)
             return format_hashline_output(raw.decode("utf-8", errors="replace"), offset, limit)
 
     else:
@@ -420,7 +427,7 @@ def create_console_toolset(  # noqa: C901
             limit: int = 2000,
         ) -> Any:
             """Read file content with line numbers."""
-            binary = await binary_content(backend_for(ctx), path)
+            binary = await binary_content(ctx, backend_for(ctx), path)
             if binary is not None:
                 return binary
 
@@ -428,7 +435,9 @@ def create_console_toolset(  # noqa: C901
             result = await backend.read(path, offset, limit)
             if result.startswith("Error"):
                 return _failures.steer(ctx, result)
-            await _tracking.record_path_read(backend, view_for(ctx), path)
+            raw = await _tracking.record_path_read(backend, view_for(ctx), path)
+            if raw is not None:
+                await emit_read(ctx, path, raw)
             return result
 
     @described("write_file", requires_approval=write_approval)
@@ -445,7 +454,9 @@ def create_console_toolset(  # noqa: C901
 
         # The agent knows this file's content now, so an immediate edit must not
         # be refused as stale.
-        _tracking.record_read(view_for(ctx), path, content.encode("utf-8"))
+        data = content.encode("utf-8")
+        _tracking.record_read(view_for(ctx), path, data)
+        await emit_written(ctx, path, data)
         return f"Wrote {len(content.splitlines())} lines to {result.path}"
 
     if edit_format == "hashline":
@@ -487,6 +498,7 @@ def create_console_toolset(  # noqa: C901
                 written = await backend.write(path, new_text)
                 if written.error:
                     return _failures.steer(ctx, f"Error: {written.error}")
+                await emit_written(ctx, path, new_text.encode("utf-8"))
                 return f"Edited {written.path}: {summary}"
 
     else:
@@ -520,7 +532,9 @@ def create_console_toolset(  # noqa: C901
 
                 # The agent's view is the post-edit content now, so a follow-up
                 # edit must not be flagged as stale.
-                await _tracking.record_path_read(backend, view, path)
+                edited = await _tracking.record_path_read(backend, view, path)
+                if edited is not None:
+                    await emit_written(ctx, path, edited)
                 return f"Edited {result.path}: replaced {result.occurrences} occurrence(s)"
 
     @described("glob")

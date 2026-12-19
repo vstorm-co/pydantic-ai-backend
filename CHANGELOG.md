@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hostname and expiry verification. CA changes fence retained mounts.
 - Authenticated, read-only filesystem transport readiness with additive policy
   negotiation; diagnostics do not create sessions, bindings or leases.
+- Console file tools emit Pydantic AI Harness's `FileReadEvent` and `FileWrittenEvent`
+  when the Harness is installed, so `ReportStaleFiles` tracks files read or written
+  through `ConsoleCapability`. The Harness stays optional; shell commands run through
+  `execute` emit no events.
 - **`BoxdWorkspace`**: an isolated [boxd](https://boxd.sh?ref=pydantic-ai-backend) machine as
   the run's workspace, with the `boxd` extra. The first operation creates the machine, a ref
   attaches to it again (starting it when it was stopped), and `destroy(ref)` deletes it. It
