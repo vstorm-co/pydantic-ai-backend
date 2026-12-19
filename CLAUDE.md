@@ -23,7 +23,7 @@ uv run coverage run -m pytest && uv run coverage report  # Test with coverage
 uv run ruff check .                # Lint
 uv run ruff format .               # Format
 uv run pyright                     # Type check
-uv run mypy src/pydantic_ai_backends  # MyPy check
+uv run ty check                    # Type check alongside Pyright in CI
 ```
 
 ## Structure
@@ -80,7 +80,7 @@ here must pass `pydantic_ai.workspaces.conformance.WorkspaceBackendSuite`.
 ## Requirements
 
 - **100% test coverage** - every PR must maintain this
-- **Type annotations** - pyright and mypy strict mode
+- **Type annotations** - Pyright and ty in CI, optional local mypy check
 - **Lazy loading** - optional deps (docker, pypdf, chardet) loaded on-demand
 
 ## Testing

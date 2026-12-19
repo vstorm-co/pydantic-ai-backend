@@ -68,7 +68,7 @@ def config_from_env(env: Mapping[str, str]) -> SandboxdConfig:
         default, so an empty environment (bar the token) is the shipped policy.
 
     Raises:
-        SandboxdConfigError: If a variable is missing, unparseable, or describes
+        SandboxdConfigError: If a variable is missing, unparsable, or describes
             a combination the service refuses.
     """
     token = _text(env, "TOKEN", "")
@@ -115,6 +115,9 @@ def config_from_env(env: Mapping[str, str]) -> SandboxdConfig:
             ),
             filesystem_export_image=_optional(
                 env, "FILESYSTEM_EXPORT_IMAGE", defaults.filesystem_export_image, str
+            ),
+            filesystem_ca_bundle=_optional(
+                env, "FILESYSTEM_CA_BUNDLE", defaults.filesystem_ca_bundle, str
             ),
             persist_containers=_flag(env, "PERSIST_CONTAINERS", defaults.persist_containers),
             persist_desktop_home=_flag(env, "PERSIST_DESKTOP_HOME", defaults.persist_desktop_home),

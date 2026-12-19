@@ -11,7 +11,7 @@ import asyncio
 import math
 import secrets
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Generic, Literal, Protocol, TypeVar
@@ -254,7 +254,7 @@ class ManagedEnvironmentRegistry(Generic[ResourceT]):
     @asynccontextmanager
     async def use(
         self, environment_id: str, *, token: str | None = None, activity: bool = False
-    ) -> AsyncIterator[ResourceT]:
+    ) -> AsyncGenerator[ResourceT, None]:
         """Use the exact resource, serializing commands and fencing input.
 
         ``activity=True`` requires a current physical lease and renews idle only

@@ -418,6 +418,8 @@ class TestDockerSandboxLiveness:
         assert sandbox.container_user() == "10001"
         container.attrs = {}  # type: ignore[attr-defined]
         assert sandbox.container_user() is None
+        container.attrs = None  # type: ignore[attr-defined]
+        assert sandbox.container_user() is None
 
     def test_non_running_status_is_not_alive(self):
         sandbox = _sandbox()
