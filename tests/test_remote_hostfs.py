@@ -106,6 +106,25 @@ class TestReading:
         with pytest.raises(NotNative, match="limit"):
             hostfs.read(root, ["big"], max_bytes=100)
 
+    def test_a_limited_read_within_its_limit_reads(self, root: Path) -> None:
+        (root / "four.txt").write_bytes(b"four")
+        assert hostfs.read_limited(root, ["four.txt"], limit=4, max_bytes=100) == b"four"
+
+    @pytest.mark.parametrize("max_bytes", [4, 100])
+    def test_a_file_over_the_callers_limit_is_refused_not_handed_back(
+        self, root: Path, max_bytes: int
+    ) -> None:
+        (root / "big").write_bytes(b"x" * 5)
+        with pytest.raises(hostfs.OverLimit):
+            hostfs.read_limited(root, ["big"], limit=4, max_bytes=max_bytes)
+
+    def test_a_file_within_the_callers_limit_but_over_the_ceiling_is_handed_back(
+        self, root: Path
+    ) -> None:
+        (root / "big").write_bytes(b"x" * 50)
+        with pytest.raises(hostfs.TooLarge):
+            hostfs.read_limited(root, ["big"], limit=100, max_bytes=10)
+
     def test_a_link_to_a_host_file_is_not_followed(self, root: Path, secret: Path) -> None:
         (root / "notes.md").symlink_to(secret)
         with pytest.raises(NotNative, match="symbolic link"):

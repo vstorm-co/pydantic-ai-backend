@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -3981,6 +3982,32 @@ class TestNativeFiles:
             sid, token = _open_session(client)
             response = self._call(client, sid, token, "read", "/workspace/a")
         assert response.status_code == wire.NOT_NATIVE_STATUS
+
+    def test_a_read_with_a_limit_is_refused_past_it_and_served_within_it(
+        self, tmp_path: Path
+    ) -> None:
+        harness = Harness(workspace_root=str(tmp_path), max_read_bytes=8)
+        with harness.client() as client:
+            sid, token = _open_session(client)
+            workspace = self._workspace(harness, sid)
+            (workspace / "small").write_bytes(b"four")
+            (workspace / "big").write_bytes(b"x" * 6)
+            (workspace / "huge").write_bytes(b"x" * 20)
+            headers = {wire.TOKEN_HEADER: token}
+            route = f"/sessions/{sid}/files/read"
+
+            def read(path: str, limit: int) -> httpx.Response:
+                return client.post(route, json={"path": path, "limit": limit}, headers=headers)
+
+            within = read("/workspace/small", 4)
+            over = read("/workspace/big", 5)
+            past_ceiling = read("/workspace/huge", 100)
+            negative = read("/workspace/small", -1)
+        assert (within.status_code, within.content) == (200, b"four")
+        assert over.status_code == wire.OVER_LIMIT_STATUS
+        assert b"x" * 6 not in over.content
+        assert past_ceiling.status_code == wire.NOT_NATIVE_STATUS
+        assert negative.status_code == 422
 
     def test_a_write_over_the_ceiling_is_the_sandboxs(self, tmp_path: Path) -> None:
         with Harness(workspace_root=str(tmp_path), max_read_bytes=4).client() as client:

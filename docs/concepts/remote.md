@@ -786,6 +786,19 @@ one call:
 
 Those are the sandbox's to resolve in its own view.
 
+**A read can carry a limit.** `/files/read` takes an optional `limit` beside
+the `path`. The service then reads at most `limit + 1` bytes and answers `413`
+for a larger file, never handing it to the shell, which would read it whole. A
+file over `max_read_bytes` but within the limit is still handed back.
+
+`read_limited(backend, path, limit)` uses this from `SandboxdWorkspace`, and
+reads through `dd` chunks that stop at the limit wherever there is no native
+read: a handed-back path, or any other workspace with commands. A file that
+grows while it is read is refused at the limit with `ReadLimitExceeded`, an
+`OSError` whose `fetched` says how many bytes were already taken, so a caller
+holding a byte budget can charge them. A service predating the field ignores
+it, and the client stops reading the response at the limit instead.
+
 **`realpath` matters as much as the reads.** The console's path guard and a
 confined workspace resolve every path before they read or write it. Through the
 shell that is a `docker exec` of its own, so a 1 KiB read with both checks cost

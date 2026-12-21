@@ -16,6 +16,9 @@ attaches to the same environment, and never deletes it: `destroy(ref)` does.
 | `SandboxPleaseWorkspace` | A sandbox on a provider SandboxPlease routes to | `sandboxplease` |
 | `StateWorkspace` | A JSON document, files only | — |
 
+`read_limited` reads a file from any of them without taking more than a byte
+limit, refusing with `ReadLimitExceeded` a file that grows past it.
+
 `ConfinedWorkspace` wraps any of them, or Pydantic AI's local workspace, to keep
 file operations inside its working directory.
 
@@ -32,6 +35,11 @@ from pydantic_ai_backends.workspaces._floo import FlooWorkspace, FlooWorkspaceBa
 from pydantic_ai_backends.workspaces._kubernetes import (
     KubernetesWorkspace,
     KubernetesWorkspaceBackend,
+)
+from pydantic_ai_backends.workspaces._limited import (
+    ReadLimitExceeded,
+    SupportsLimitedRead,
+    read_limited,
 )
 from pydantic_ai_backends.workspaces._sandboxd import (
     SandboxdSessionAccess,
@@ -57,6 +65,7 @@ __all__ = [
     "FlooWorkspaceBackend",
     "KubernetesWorkspace",
     "KubernetesWorkspaceBackend",
+    "ReadLimitExceeded",
     "SandboxdSessionAccess",
     "SandboxdWorkspace",
     "SandboxdWorkspaceBackend",
@@ -64,5 +73,7 @@ __all__ = [
     "SandboxPleaseWorkspaceBackend",
     "StateWorkspace",
     "StateWorkspaceBackend",
+    "SupportsLimitedRead",
     "WorkspacePathError",
+    "read_limited",
 ]

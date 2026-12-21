@@ -39,6 +39,7 @@ extra, plus the provider's own (`docker`, `kubernetes`, `daytona`, `floo`, `sand
         - ref
         - working_dir
         - run
+        - read_bytes_limited
         - purge
 
 ## KubernetesWorkspace
@@ -165,3 +166,17 @@ extra, plus the provider's own (`docker`, `kubernetes`, `daytona`, `floo`, `sand
         - working_dir
         - run
         - purge
+
+## Limited reads
+
+::: pydantic_ai_backends.workspaces.read_limited
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.workspaces.ReadLimitExceeded
+    options:
+      show_root_heading: true
+
+::: pydantic_ai_backends.workspaces.SupportsLimitedRead
+    options:
+      show_root_heading: true

@@ -37,6 +37,7 @@ from pydantic_ai_backends.workspaces._commands import (
     command_result,
     layered_env,
 )
+from pydantic_ai_backends.workspaces._limited import ReadLimitExceeded, shell_read_limited
 
 logger = logging.getLogger(__name__)
 
@@ -484,6 +485,44 @@ class SandboxdWorkspaceBackend(
         response = await self._native("read", path, writes=False)
         return (await self._shell().read_bytes(path)) if response is None else response.content
 
+    async def read_bytes_limited(self, path: str, limit: int) -> bytes:
+        """A file's contents, refused past `limit`; see `read_limited`.
+
+        The service reads at most `limit + 1` bytes and refuses past that. One
+        predating the limit sends the whole file, so the response is also cut
+        off at `limit`. A path the service hands back is read by shell commands
+        that stop at the limit too.
+
+        Raises:
+            ReadLimitExceeded: The file holds more than `limit` bytes.
+        """
+        session = await self._connect()
+        if session.native_reads:
+            route = f"/sessions/{session.session_id}/files/read"
+            async with (
+                self._http() as client,
+                client.stream(
+                    "POST",
+                    self._url(route),
+                    json=wire.ReadFileRequest(path=path, limit=limit).model_dump(mode="json"),
+                    headers={wire.TOKEN_HEADER: session.token},
+                    timeout=self._request_timeout,
+                ) as response,
+            ):
+                if response.status_code == wire.OVER_LIMIT_STATUS:
+                    raise ReadLimitExceeded(path, limit, fetched=0)
+                if response.is_success:
+                    data = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        data += chunk
+                        if len(data) > limit:
+                            raise ReadLimitExceeded(path, limit, fetched=len(data))
+                    return bytes(data)
+                await response.aread()
+                # Raises for every failure but a path handed back to the shell.
+                self._answered(response, session)
+        return await shell_read_limited(self, path, limit)
+
     async def write_bytes(self, path: str, data: bytes) -> None:
         """Write a file, creating its parents; see `SupportsFilesystem.write_bytes`."""
         if await self._native("write", path, writes=True, content=data) is None:
@@ -576,6 +615,15 @@ class SandboxdWorkspaceBackend(
                     headers={**headers, "content-type": "application/octet-stream"},
                     timeout=self._request_timeout,
                 )
+        return self._answered(response, session)
+
+    def _answered(self, response: httpx.Response, session: _Session) -> httpx.Response | None:
+        """`response` from a native route, `None` when it handed the path back.
+
+        Raises:
+            The builtin path error it reported, `WorkspaceUnavailableError` for a
+            session that is gone, or `httpx.HTTPStatusError` for any other failure.
+        """
         if response.status_code == wire.NOT_NATIVE_STATUS:
             return None
         error = _path_error(response)

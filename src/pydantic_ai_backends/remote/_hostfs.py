@@ -42,6 +42,10 @@ class NotNative(Exception):
     """This path has to be resolved by the sandbox, not on the host."""
 
 
+class OverLimit(Exception):
+    """A file over the caller's own read limit: refused, never handed to the shell."""
+
+
 class TooLarge(NotNative):
     """A file over the read ceiling: the shell reads it in chunks instead."""
 
@@ -138,6 +142,21 @@ def _leaf(parts: list[str]) -> tuple[list[str], str]:
     if not parts:
         raise IsADirectoryError("the work directory is a directory")
     return parts[:-1], parts[-1]
+
+
+def read_limited(root: Path, parts: list[str], *, limit: int, max_bytes: int) -> bytes:
+    """A regular file's bytes, refused past the caller's `limit`.
+
+    Raises:
+        OverLimit: The file holds more than `limit` bytes.
+        NotNative: As `read`, including a file over `max_bytes` but within `limit`.
+    """
+    try:
+        return read(root, parts, max_bytes=min(limit, max_bytes))
+    except TooLarge as exc:
+        if exc.limit == limit:
+            raise OverLimit(str(exc)) from exc
+        raise
 
 
 def read(root: Path, parts: list[str], *, max_bytes: int) -> bytes:
