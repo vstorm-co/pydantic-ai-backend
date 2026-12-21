@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `read_limited(backend, path, limit)` reads a file without taking more than
+  a byte limit from the workspace, even when the file grows while it is read.
+  Past the limit it raises `ReadLimitExceeded`, an `OSError` whose `fetched`
+  counts the bytes already taken. `SandboxdWorkspace` sends the limit to
+  `/files/read`, which answers `413` instead of handing a larger file to the
+  shell. Other workspaces with commands read in chunks that stop at the limit.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
