@@ -110,6 +110,20 @@ class FilePathRequest(BaseModel):
     path: str
 
 
+class ReadFileRequest(FilePathRequest):
+    """A native read, with the most bytes the caller will take.
+
+    With a `limit`, a larger file is refused with `OVER_LIMIT_STATUS` and never
+    handed to the shell. A service predating the field ignores it and sends the
+    whole file, so a client still stops reading at its limit.
+    """
+
+    limit: int | None = Field(default=None, ge=0)
+
+
+OVER_LIMIT_STATUS = 413
+"""What a native read answers for a file larger than the caller's `limit`."""
+
 NOT_NATIVE_STATUS = 409
 """What a native file route answers for a path the sandbox has to resolve: a
 symlink, a special file, one outside the work directory. The client then takes

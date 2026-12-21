@@ -2636,6 +2636,9 @@ class _Service:
                 # read, so it is handed back rather than refused.
                 outcome.detail = "via the sandbox"
                 raise HTTPException(status_code=wire.NOT_NATIVE_STATUS, detail=str(exc)) from exc
+            except hostfs.OverLimit as exc:
+                outcome.detail = "over the caller's limit"
+                raise HTTPException(status_code=wire.OVER_LIMIT_STATUS, detail=str(exc)) from exc
             except FileNotFoundError as exc:
                 outcome.detail = "not found"
                 raise HTTPException(
@@ -2959,14 +2962,18 @@ def _register_run_routes(app: FastAPI, service: _Service) -> None:
     """Commands for a Pydantic AI workspace, under its failure contract."""
 
     @app.post("/sessions/{session_id}/files/read", response_class=Response)
-    async def read_file(session_id: AuthorizedSession, body: wire.FilePathRequest) -> Response:
-        """A file's bytes, read off the session's host directory (see `_hostfs`)."""
-        data = await service.native_file(
-            session_id,
-            "read",
-            body.path,
-            functools.partial(hostfs.read, max_bytes=service.config.max_read_bytes),
+    async def read_file(session_id: AuthorizedSession, body: wire.ReadFileRequest) -> Response:
+        """A file's bytes, read off the session's host directory (see `_hostfs`).
+
+        Past the caller's `limit` it answers `OVER_LIMIT_STATUS`.
+        """
+        max_bytes = service.config.max_read_bytes
+        call = (
+            functools.partial(hostfs.read, max_bytes=max_bytes)
+            if body.limit is None
+            else functools.partial(hostfs.read_limited, limit=body.limit, max_bytes=max_bytes)
         )
+        data = await service.native_file(session_id, "read", body.path, call)
         return Response(content=data, media_type="application/octet-stream")
 
     @app.post("/sessions/{session_id}/files/write", status_code=204)
