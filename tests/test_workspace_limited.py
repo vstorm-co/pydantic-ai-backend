@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import shutil
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -189,6 +190,21 @@ class TestShellRead:
         if os.geteuid() != 0:  # pragma: no branch
             with pytest.raises(PermissionError):
                 await read_limited(local, str(locked), 10)
+
+    @pytest.mark.parametrize("absent", ["head", "dd", "base64"])
+    async def test_a_missing_tool_is_named_not_read_as_an_empty_file(
+        self, tmp_path: Path, absent: str
+    ) -> None:
+        tools = tmp_path / "bin"
+        tools.mkdir()
+        for tool in ("sh", "dd", "head", "base64"):
+            found = shutil.which(tool)
+            if tool != absent and found is not None:
+                (tools / tool).symlink_to(found)
+        (tmp_path / "a").write_bytes(b"x" * 24)
+        backend = LocalWorkspaceBackend(tmp_path, env={"PATH": str(tools)})
+        with pytest.raises(WorkspaceError, match=f"no `{absent}`"):
+            await read_limited(backend, str(tmp_path / "a"), 1024)
 
 
 class _Answers:

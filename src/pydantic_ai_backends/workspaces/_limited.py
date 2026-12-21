@@ -21,6 +21,11 @@ _EXIT_NOT_FOUND = 102
 _EXIT_PERMISSION = 113
 _EXIT_IS_DIRECTORY = 121
 _EXIT_NOT_REGULAR = 122
+_EXIT_MISSING_TOOLS = 199
+
+_TOOLS = ("dd", "head", "base64")
+"""What a shell read runs beyond `sh` builtins. A pipe reports only its last
+command's status, so a missing one would otherwise read as an empty chunk."""
 
 
 class ReadLimitExceeded(OSError):
@@ -32,8 +37,9 @@ class ReadLimitExceeded(OSError):
         path: The path that was read.
         limit: The limit it was read with.
         fetched: Bytes taken from the workspace before the read stopped. Zero
-            when the workspace refused before sending any; over `limit` by at
-            most one transfer chunk otherwise.
+            when the workspace refused before sending any, and over `limit` by
+            at most one transfer chunk through sandboxd or commands. A backend
+            with only a filesystem is read whole, so it is the file's size.
     """
 
     def __init__(self, path: str, limit: int, *, fetched: int) -> None:
@@ -57,6 +63,9 @@ async def read_limited(backend: WorkspaceBackend, path: str, limit: int) -> byte
 
     A file that grows while it is read is refused at the limit rather than read
     whole, which a size checked beforehand cannot promise.
+
+    A backend with neither its own limited read nor commands, such as the
+    in-memory `StateWorkspaceBackend`, is read whole and refused afterwards.
 
     It goes to `backend` directly, under every wrapper a `Workspace` adds, so a
     caller that confines paths checks `path` through its own workspace first.
@@ -91,6 +100,8 @@ async def shell_read_limited(backend: SupportsCommands, path: str, limit: int) -
 
     One `dd` per chunk, base64-encoded so any byte survives the command's
     output. It needs a POSIX `sh` with `test`, plus `dd`, `head` and `base64`.
+    A `dd` that fails part-way, on an I/O error say, ends its chunk early, which
+    reads as the end of the file.
 
     Raises:
         ReadLimitExceeded: The file holds more than `limit` bytes.
@@ -104,6 +115,9 @@ async def shell_read_limited(backend: SupportsCommands, path: str, limit: int) -
     while True:
         wanted = min(_CHUNK_BYTES, limit + 1 - len(data))
         result = await backend.run(
+            f"missing=; for tool in {' '.join(_TOOLS)}; do "
+            'command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"; done; '
+            f'test -z "$missing" || {{ printf "%s" "$missing"; exit {_EXIT_MISSING_TOOLS}; }}; '
             f"test -e {quoted} || exit {_EXIT_NOT_FOUND}; "
             f"test -d {quoted} && exit {_EXIT_IS_DIRECTORY}; "
             f"test -f {quoted} || exit {_EXIT_NOT_REGULAR}; "
@@ -124,6 +138,9 @@ async def shell_read_limited(backend: SupportsCommands, path: str, limit: int) -
 
 
 def _chunk(exit_code: int, stdout: str, stderr: str, path: str) -> bytes:
+    if exit_code == _EXIT_MISSING_TOOLS:
+        names = ", ".join(f"`{tool}`" for tool in stdout.split())
+        raise WorkspaceError(f"the workspace has no {names}, which a limited read needs")
     if exit_code == _EXIT_NOT_FOUND:
         raise FileNotFoundError(path)
     if exit_code == _EXIT_IS_DIRECTORY:
