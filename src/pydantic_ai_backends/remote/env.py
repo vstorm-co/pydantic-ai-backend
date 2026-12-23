@@ -91,6 +91,19 @@ def config_from_env(env: Mapping[str, str]) -> SandboxdConfig:
         return SandboxdConfig(
             token=token,
             runtimes=(DEFAULT_RUNTIMES if raw_runtimes is None else _parse_runtimes(raw_runtimes)),
+            previews_enabled=_flag(env, "PREVIEWS_ENABLED", defaults.previews_enabled),
+            preview_ports=_value(
+                env,
+                "PREVIEW_PORTS",
+                defaults.preview_ports,
+                lambda s: tuple(int(p) for p in s.split(",")),
+            ),
+            preview_runtimes=_value(
+                env,
+                "PREVIEW_RUNTIMES",
+                defaults.preview_runtimes,
+                lambda s: tuple(p.strip() for p in s.split(",")),
+            ),
             default_runtime=_text(env, "DEFAULT_RUNTIME", ""),
             max_sessions=_optional(env, "MAX_SESSIONS", defaults.max_sessions, _as_int),
             max_open_sessions=_optional(

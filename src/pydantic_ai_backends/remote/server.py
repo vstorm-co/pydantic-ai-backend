@@ -86,6 +86,7 @@ from pydantic_ai_backends.remote._filesystem import (
     FilesystemMountBroker,
     FilesystemMountError,
 )
+from pydantic_ai_backends.remote._previews import Previews
 from pydantic_ai_backends.remote._storage_owner import StorageOwner
 from pydantic_ai_backends.remote._workspace import (
     WorkspacePathError,
@@ -512,6 +513,9 @@ class SandboxdConfig:
             rather than one or more `docker exec`s. Writes are native only when
             the sandbox runs as this service's own user or as root, or the files
             the service created would not be the sandbox's to change.
+        previews_enabled: Allow authenticated dev-server previews. Off by default.
+        preview_runtimes: Eligible Docker runtime aliases. Defaults to workbench.
+        preview_ports: Loopback ports a preview may register.
         ui_enabled: Serve the bundled dashboard at `/ui`. Off by default: the
             page asks a human for the service token, and that token can start
             containers on the host, so it belongs on localhost or a private
@@ -556,6 +560,9 @@ class SandboxdConfig:
     max_running_commands: int = 256
     native_files: bool = True
     ui_enabled: bool = False
+    previews_enabled: bool = False
+    preview_runtimes: tuple[str, ...] = ("workbench",)
+    preview_ports: tuple[int, ...] = (3000, 5173, 8000)
     # Both operator-owned settings enable the optional additional /project mount.
     filesystem_gateway_url: str | None = None
     filesystem_export_image: str | None = None
@@ -578,6 +585,7 @@ class SandboxdConfig:
             value = getattr(self, name)
             if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
+        self._validate_previews()
         self._validate_desktop_home()
         if self.persist_browser_profiles and self.workspace_root is None:
             raise ValueError("Persistent browser profiles require workspace_root")
@@ -625,6 +633,18 @@ class SandboxdConfig:
                 f"max_open_sessions ({self.max_open_sessions}) is below max_sessions "
                 f"({self.max_sessions}): a session has to exist to be resident"
             )
+
+    def _validate_previews(self) -> None:
+        if not self.preview_ports or any(
+            type(p) is not int or not 1 <= p <= 65535 for p in self.preview_ports
+        ):
+            raise ValueError("preview_ports must contain TCP ports from 1 to 65535")
+        if self.previews_enabled:
+            for alias in self.preview_runtimes:
+                if alias in self.runtimes:
+                    mode = self.limits_for(_as_runtime(self.runtimes[alias]))["network_mode"]
+                    if mode == "host" or (mode and mode.startswith("container:")):
+                        raise ValueError("Previews require a private network namespace")
 
     def _validate_desktop_home(self) -> None:
         if self.persist_desktop_home and self.workspace_root is None:
@@ -1387,6 +1407,7 @@ class _Service:
         self._reattach_sandbox = reattach_sandbox
         self._prewarm = prewarm
         self._docker_client = docker_client
+        self.previews = Previews(self)
         self._sessions: dict[str, _Session] = {}
         self._pending: dict[str, _Pending] = {}
         self._executor: ThreadPoolExecutor | None = None
@@ -1438,6 +1459,10 @@ class _Service:
             or session_id in self._purging
         )
 
+    def preview_runtime(self, session_id: str) -> str:
+        self._require_not_closing(session_id)
+        return self._sessions[session_id].runtime
+
     def _forget(self, session_id: str) -> None:
         """Drop the bookkeeping for a session whose sandbox has been stopped.
 
@@ -1450,6 +1475,7 @@ class _Service:
         that: the session is coming back, and the only thing that stops being
         true about it is its usage sample.
         """
+        self.previews.retire(session_id, forget=session_id not in self._hibernating)
         self._usage_cache.pop(session_id, None)
         if (
             session_id in self._hibernating
@@ -3163,6 +3189,7 @@ def create_app(
         try:
             yield
         finally:
+            await service.previews.shutdown()
             interactive_sweep.cancel()
             with suppress(asyncio.CancelledError):
                 await interactive_sweep
@@ -3186,6 +3213,7 @@ def create_app(
         return await request_validation_exception_handler(request, error)
 
     app.state.service = service
+    service.previews.routes(app)
     _register_session_routes(app, service)
     _register_filesystem_routes(app, service)
     _register_workspace_routes(app, service)

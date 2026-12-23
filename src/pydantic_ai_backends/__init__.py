@@ -26,6 +26,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from pydantic_ai_backends.backends.state import StateBackend
+from pydantic_ai_backends.previews import (
+    Preview,
+    PreviewCapabilities,
+    PreviewLimits,
+    SupportsPreviews,
+)
 from pydantic_ai_backends.protocol import (
     CommandRunner,
     DeclaresCommands,
@@ -246,6 +252,10 @@ __all__ = [
     "CommandDeclaration",
     "CommandOutcome",
     "CommandRunner",
+    "Preview",
+    "PreviewCapabilities",
+    "PreviewLimits",
+    "SupportsPreviews",
     "ConfinedWorkspace",
     "BrowserSession",
     "SandboxdBrowser",

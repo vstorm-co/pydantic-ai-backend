@@ -136,12 +136,15 @@ class DockerBrowserChannel:
         self._owner = owner
         self._buffer = bytearray()
         self._send_lock = asyncio.Lock()
+        self._read_limiter: anyio.CapacityLimiter | None = None
         self._closed = False
         self._close_lock = threading.Lock()
         self._stream.settimeout(IO_POLL_SECONDS)
 
     @classmethod
-    async def open(cls, api: ExecAPI, container_id: str) -> DockerBrowserChannel:
+    async def open(
+        cls, api: ExecAPI, container_id: str, *, command: list[str] | None = None
+    ) -> DockerBrowserChannel:
         from docker.errors import DockerException
 
         opening = _Opening()
@@ -149,7 +152,7 @@ class DockerBrowserChannel:
         def start() -> tuple[socket.socket, SocketOwner]:
             created = api.exec_create(
                 container_id,
-                ["python3", "-u", "-c", BRIDGE_SCRIPT],
+                command or ["python3", "-u", "-c", BRIDGE_SCRIPT],
                 stdin=True,
                 stdout=True,
                 stderr=True,
@@ -173,6 +176,10 @@ class DockerBrowserChannel:
             with anyio.fail_after(OPEN_SECONDS):
                 raw, owner = await anyio.to_thread.run_sync(start, abandon_on_cancel=True)
             channel = cls(raw, owner)
+            # Idle multiplexed previews wait in recv for the entire registration.
+            # Leave the default thread tokens available for writes and Docker I/O.
+            if command is not None:
+                channel._read_limiter = anyio.CapacityLimiter(1)
             opening.transfer()
         except TimeoutError as error:
             opening.abandon()
@@ -270,7 +277,9 @@ class DockerBrowserChannel:
         if self._closed:
             raise BrowserChannelError("The browser channel is closed")
         try:
-            return await anyio.to_thread.run_sync(self._receive, abandon_on_cancel=True)
+            return await anyio.to_thread.run_sync(
+                self._receive, abandon_on_cancel=True, limiter=self._read_limiter
+            )
         except OSError as error:
             await self._abort()
             raise BrowserChannelError("The browser channel disconnected") from error

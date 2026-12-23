@@ -832,6 +832,67 @@ inside the sandbox. The service token is worse.
 Proxy instead — your backend holds the token, checks that this user may see this
 conversation, and forwards only listing and reading.
 
+## Dev-server previews
+
+A trusted gateway can stream a development server from a running Docker
+session. Keep sandboxd private. Authenticate the browser at the gateway,
+serve untrusted app content on an isolated origin and keep both sandboxd
+tokens out of the browser. The gateway must discard browser credentials
+and incoming `X-Sandbox-*` headers before adding its own token.
+
+Previews are off by default. To enable them for a configured `workbench`
+runtime, set these variables. The last two show the default allowlists.
+
+```bash
+SANDBOXD_PREVIEWS_ENABLED=true
+SANDBOXD_PREVIEW_RUNTIMES=workbench
+SANDBOXD_PREVIEW_PORTS=3000,5173,8000
+```
+
+The Python settings are `previews_enabled`, `preview_runtimes` and
+`preview_ports`. Use tuples for the two allowlists. Choose only images with
+Python 3.12 and a private network namespace. Start the server inside the
+session, for example with `npm run dev -- --host 127.0.0.1 --port 5173`.
+One Docker exec per registration runs a Python standard-library helper.
+It multiplexes connections to that port on container loopback. It publishes
+no ports and makes no network changes.
+
+Send the service token or the session's own token in `X-Sandbox-Token`.
+All paths below are relative to `/sessions/{session_id}/previews`.
+
+| Method and suffix | Result |
+| --- | --- |
+| `GET /capabilities` | Support, reason, allowed ports and limits for this runtime |
+| `POST` | Send `{"port":5173}` to register the session's only preview. Returns `id`, `port`, `state` and `reason` |
+| `GET` | List registrations without probing |
+| `GET /{id}` | Probe with `HEAD /` for up to three seconds. Any final HTTP response, including 404, is ready |
+| Any HTTP method on `/{id}/http/{path}` | Stream the request and response with the original query and `Host: localhost:<port>`. Redirects pass through |
+| WebSocket on `/{id}/ws/{path}` | Relay text, binary, negotiated subprotocols such as `vite-hmr`, and close codes |
+| `DELETE /{id}` | Revoke and close open streams. Returns 204, or 404 if gone |
+
+A pending probe, or a refused connection before the server first answers,
+leaves the preview `starting`. A valid response makes it `ready`. A malformed
+response, or a refused connection after the server has answered, produces
+`error`; the next valid response makes it `ready` again.
+Hibernation or container replacement stops it. A stopped registration may
+be replaced. Session expiry, deletion and sandboxd restart discard it.
+Inspection and traffic never start, heal or renew a session.
+
+Relay refusals carry `X-Sandbox-Preview-Error`, including `expired` for
+a missing registration. The relay strips `X-Sandbox-*` in both directions.
+A failure after HTTP headers or WebSocket acceptance ends the stream.
+Each registration permits 16 concurrent connections including probes.
+The limits are 16 KiB for headers, 8 MiB per request body or WebSocket
+message, and 30 minutes per connection. HTTP response bodies stream with
+back-pressure.
+
+An already connected `SandboxdWorkspaceBackend` implements
+`SupportsPreviews`. Call `await backend.preview_capabilities()` first.
+Older services without the descriptor report `supported=False`. Use
+`register_preview(port)`, `list_previews()`, `inspect_preview(id)` and
+`close_preview(id)` for control. These async methods use the existing
+session credential.
+
 ## Failure behaviour
 
 `POST /sessions/{id}/run` is how a command runs. It takes an argv, an `env` and a

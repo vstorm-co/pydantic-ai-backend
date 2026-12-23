@@ -85,6 +85,9 @@ remote = [
     "httpx>=0.28.0",
 ]
 server = [
+    "exceptiongroup>=1.2",
+    "h11>=0.16",
+    "wsproto>=1.2",
     "certifi",
     "cryptography>=50.0.2",
     "anyio>=4.1.0",

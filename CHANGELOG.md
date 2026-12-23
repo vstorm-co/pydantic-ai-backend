@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- sandboxd can relay HTTP and WebSocket traffic to a dev server on a
+  running container's loopback interface. Enable `SANDBOXD_PREVIEWS_ENABLED`
+  to allow one preview per workbench session. The sandboxd workspace
+  exposes the limits and registration controls through `SupportsPreviews`.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
