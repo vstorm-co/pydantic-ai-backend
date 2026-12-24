@@ -84,8 +84,11 @@ def grep_command(
     pattern starting with `-` is a pattern, not an option.
     """
     # `-H` because GNU grep leaves the file name out when it is given a single
-    # file, and `parse_grep` then reads no match at all.
-    options = ["-rnH"]
+    # file, and `parse_grep` then reads no match at all. `-E` because the tool
+    # offers regex syntax and the search without a shell compiles the pattern with
+    # `re`: in grep's basic syntax `|`, `+`, `?` and `(` are ordinary characters,
+    # so `foo|bar` found nothing and answered "No matches".
+    options = ["-rnHE"]
     if ignore_hidden:
         # Directories only - hidden files are dropped by `hidden_match` - and two
         # patterns, because the two greps match them against different things.
