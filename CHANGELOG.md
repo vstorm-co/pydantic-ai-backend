@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The console's `grep` reads its pattern as an extended regular expression in
+  workspaces that run commands. It used grep's basic syntax there, so
+  `foo|bar` answered `No matches` although both words were in the file, and
+  `(` or `?` were literal characters. A pattern that relied on that, such as
+  `call(` for a literal parenthesis or `foo\|bar`, now needs `call\(` and
+  `foo|bar`.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

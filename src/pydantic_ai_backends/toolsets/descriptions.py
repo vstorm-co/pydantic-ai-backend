@@ -304,8 +304,9 @@ GREP_TEXT = ToolText(
     summary="Search the contents of files for a regular expression.",
     usage=(
         "Use this rather than a shell `grep` or `rg` through `execute`: it works on "
-        "every workspace, including one with no shell. Full regex syntax is "
-        'supported, e.g. `"log.*Error"`. Narrow the search with `path` for a subtree '
+        "every workspace, including one with no shell. Extended regex syntax is "
+        'supported, e.g. `"log.*Error"` or `"foo|bar"`; escape a literal `|`, `(`, `+` '
+        "or `?`, and write `[0-9]` rather than `\\d`. Narrow the search with `path` for a subtree "
         "and `glob_pattern` for a file type, and choose how much comes back with "
         "`output_mode`."
     ),

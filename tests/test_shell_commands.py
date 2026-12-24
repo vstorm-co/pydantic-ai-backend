@@ -99,7 +99,7 @@ class TestGrep:
 
     def test_every_hit_names_its_file(self):
         """GNU grep leaves the name out for a single file, which parses as no match."""
-        assert shlex.split(_shell.grep_command("todo", "a.py"))[1] == "-rnH"
+        assert shlex.split(_shell.grep_command("todo", "a.py"))[1] == "-rnHE"
 
     async def test_a_single_file_is_searched(self, tmp_path) -> None:
         from pydantic_ai_backends.toolsets._workspace import WorkspaceOps
@@ -108,6 +108,20 @@ class TestGrep:
         (tmp_path / "a.py").write_text("todo: this\n")
         matches = await WorkspaceOps(local(tmp_path)).grep_raw("todo", "a.py")
         assert matches == [{"path": "a.py", "line_number": 1, "line": "todo: this"}]
+
+    @pytest.mark.parametrize(
+        "pattern",
+        ["alpha|beta", "(alpha|beta)", "alp+ha|be?ta", r"https?://|alpha|beta", "a{1}lpha|beta"],
+    )
+    async def test_alternation_and_quantifiers_are_regex_syntax(self, tmp_path, pattern) -> None:
+        """In grep's basic syntax these are literal characters, so nothing matched."""
+        from pydantic_ai_backends.toolsets._workspace import WorkspaceOps
+        from tests.support import local
+
+        (tmp_path / "a.txt").write_text("alpha\nbeta\ngamma\n")
+        matches = await WorkspaceOps(local(tmp_path)).grep_raw(pattern, "a.txt")
+        assert isinstance(matches, list)
+        assert [match["line"] for match in matches] == ["alpha", "beta"]
 
     def test_matches_are_parsed(self):
         found = _shell.parse_grep(_ok("a.py:12:  todo this\nb.py:3:todo that\n"))
