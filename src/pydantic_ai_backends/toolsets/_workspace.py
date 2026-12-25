@@ -238,14 +238,12 @@ class WorkspaceOps:
         if self._runs_commands():
             return _shell.parse_glob(await self._search(_shell.glob_command(pattern, path)))
         root = "." if path.strip() in _shell.ROOT_SPELLINGS else path
-        anywhere = pattern[3:] if pattern.startswith("**/") else pattern
+        anywhere = [f"**/{expanded}" for expanded in _shell.expand_braces(pattern)]
         base = await self._workspace.resolve(root)
         matches = [
             FileInfo(name=posixpath.basename(file), path=file, is_dir=False, size=None)
             for file in await self._files_under(base)
-            if wcglob.globmatch(
-                posixpath.relpath(file, base), f"**/{anywhere}", flags=wcglob.GLOBSTAR
-            )
+            if wcglob.globmatch(posixpath.relpath(file, base), anywhere, flags=wcglob.GLOBSTAR)
         ]
         return sorted(matches, key=lambda entry: entry["path"])
 

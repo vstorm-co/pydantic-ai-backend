@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import shlex
+from pathlib import Path
 
 import pytest
+from pydantic_ai.workspaces import ReadOnlyWorkspace
 
 from pydantic_ai_backends.toolsets import _shell
+from pydantic_ai_backends.toolsets._workspace import WorkspaceOps
 from pydantic_ai_backends.types import ExecuteResponse
+from tests.support import local
+
+TREE = ("docs/index.md", "src/ui/app.ts", "src/ui/notes.md", "src/util.js")
 
 
 def _ok(output: str, truncated: bool = False) -> ExecuteResponse:
@@ -69,6 +75,35 @@ class TestGlob:
         reaches for."""
         assert f"-path '{expected}'" in _shell.glob_command(pattern, "/")
 
+    @pytest.mark.parametrize(
+        ("pattern", "expected"),
+        [
+            ("*.{js,ts}", ["src/ui/app.ts", "src/util.js"]),
+            ("**/*.{js,ts}", ["src/ui/app.ts", "src/util.js"]),
+            ("src/**/*.{js,ts}", ["src/ui/app.ts", "src/util.js"]),
+            ("{src,docs}/**/*.md", ["docs/index.md", "src/ui/notes.md"]),
+            ("src/**/ui/**/*.ts", ["src/ui/app.ts"]),
+            ("*.{js,js}", ["src/util.js"]),
+            (r"a\{b,c\}.txt", ["a{b,c}.txt"]),
+            ("*.{1..2000}", []),
+            ("", []),
+        ],
+    )
+    @pytest.mark.parametrize("runs_commands", [True, False])
+    async def test_braces_and_inner_globstars(
+        self, pattern: str, expected: list[str], runs_commands: bool, tmp_path: Path
+    ) -> None:
+        """The tool's own text offers `**/*.{js,ts}`, and `find` has no braces."""
+        for name in (*TREE, "a{b,c}.txt"):
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text("needle")
+        workspace = local(tmp_path)
+        ops = WorkspaceOps(workspace if runs_commands else ReadOnlyWorkspace(workspace))
+
+        found = [tmp_path / entry["path"] for entry in await ops.glob_info(pattern)]
+
+        assert found == [tmp_path / name for name in expected]
+
     def test_matches_are_sorted_by_path(self):
         rows = _shell.parse_glob(_ok("/w/b.py\n/w/a.py\n"))
 
@@ -93,6 +128,17 @@ class TestGrep:
 
     def test_a_glob_narrows_the_search(self):
         assert "--include='*.py'" in _shell.grep_command("todo", glob="*.py")
+
+    async def test_a_glob_may_have_braces(self, tmp_path: Path) -> None:
+        """The tool's own text offers `*.{js,ts}`, and `grep --include` has no braces."""
+        for name in TREE:
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text("needle")
+
+        found = await WorkspaceOps(local(tmp_path)).grep_raw("needle", glob="*.{js,ts}")
+
+        assert isinstance(found, list)
+        assert sorted(Path(match["path"]).name for match in found) == ["app.ts", "util.js"]
 
     def test_it_searches_the_cwd_when_given_no_path(self):
         assert _shell.grep_command("todo").endswith(" .")

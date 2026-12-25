@@ -23,6 +23,8 @@ classifiers = [
 dependencies = [
     "pydantic>=2.0",
     "wcmatch>=8.0",
+    # Brace expansion for `find` and `grep`, which have none; `wcmatch` uses it too.
+    "bracex>=2.1.1",
 ]
 
 [project.optional-dependencies]

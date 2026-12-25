@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The console's `glob` and `grep` understand braces in a file pattern, as their
+  descriptions say. `glob("**/*.{js,ts}")` found nothing in any workspace, and
+  `grep` with `glob_pattern="*.{js,ts}"` found nothing where it runs commands.
+- `glob("src/**/*.py")` finds files directly in `src` in workspaces that run
+  commands. It returned only those in its subdirectories.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
