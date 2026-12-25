@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading or editing a UTF-8 file no longer depends on chardet's guess. In a
+  file over 32 KB whose first accented character came late, and in most files
+  with only a few such characters under chardet 5.2, `read_file` showed the
+  wrong characters and `edit_file` wrote them back to the file.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

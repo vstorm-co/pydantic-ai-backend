@@ -2,6 +2,7 @@
 
 import mimetypes
 import types
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +16,8 @@ from pydantic_ai_backends._text import (
     extract_pdf_text,
     is_text_extension,
 )
+from pydantic_ai_backends.toolsets._workspace import WorkspaceOps
+from tests.support import local
 
 
 class _RecordingChardet:
@@ -112,6 +115,39 @@ class TestDecodeDetectedText:
     def test_undetected_encoding_still_tries_utf8(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(_text, "load", lambda name, purpose: _RecordingChardet(None))
         assert decode_detected_text(b"hello") == "hello"
+
+
+class TestDetectEncoding:
+    """An `edit` writes back what was decoded, so a wrong guess damages the file."""
+
+    PADDING = "plain ascii text\n" * (CHARDET_SAMPLE_BYTES // 16)
+
+    @pytest.mark.parametrize("extension", ["py", "kt"])
+    def test_utf8_is_not_left_to_a_guess(self, extension: str, monkeypatch: pytest.MonkeyPatch):
+        """chardet 5.2 answers Mac Roman or Latin-1 for a file with few such characters."""
+        guess = _RecordingChardet("ISO-8859-1", confidence=0.73)
+        monkeypatch.setattr(_text, "load", lambda name, purpose: guess)
+
+        assert bytes_to_text(extension, "price: 5€ — café".encode()) == "price: 5€ — café"
+
+    @pytest.mark.parametrize("extension", ["py", "kt"])
+    @pytest.mark.parametrize("encoding", ["utf-8", "latin-1"])
+    def test_the_first_accent_may_come_after_the_sample(self, extension: str, encoding: str):
+        text = f"{self.PADDING}name = café\n"
+
+        assert bytes_to_text(extension, text.encode(encoding)) == text
+
+    def test_a_utf8_byte_order_mark_is_not_content(self):
+        assert bytes_to_text("cs", b"\xef\xbb\xbfclass A {}") == "class A {}"
+
+    async def test_an_edit_keeps_the_rest_of_a_large_file(self, tmp_path: Path):
+        (tmp_path / "Main.kt").write_text(f"{self.PADDING}// café 🎉\nport = 1\n", encoding="utf-8")
+
+        result = await WorkspaceOps(local(tmp_path)).edit("Main.kt", "port = 1", "port = 2")
+
+        assert result.error is None
+        saved = (tmp_path / "Main.kt").read_text(encoding="utf-8")
+        assert saved == f"{self.PADDING}// café 🎉\nport = 2\n"
 
 
 class _Page:
