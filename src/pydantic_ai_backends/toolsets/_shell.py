@@ -11,6 +11,8 @@ import shlex
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+import bracex
+
 from pydantic_ai_backends.types import FileInfo, GrepMatch
 
 if TYPE_CHECKING:
@@ -23,6 +25,32 @@ A workspace has a real filesystem under it and a working directory inside it,
 so all three mean that directory and become `.` - see :func:`glob_command` for
 what passing `/` through cost.
 """
+
+
+def expand_braces(pattern: str) -> list[str]:
+    """The patterns `{js,ts}`-style braces stand for, or just `pattern` without any.
+
+    `find` and `grep` match with fnmatch, which has no braces: `*.{js,ts}` there is
+    a file name ending in `.{js,ts}`. A pattern that would expand to more than
+    bracex's limit of 1000 is left as it is.
+    """
+    try:
+        # An empty pattern expands to nothing at all, which is no pattern to match by.
+        return list(dict.fromkeys(bracex.expand(pattern, keep_escapes=True))) or [pattern]
+    except bracex.ExpansionLimitException:
+        return [pattern]
+
+
+def _without_globstars(pattern: str) -> list[str]:
+    """`pattern`, and what it is when each `**/` inside it stands for no directory."""
+    before, globstar, after = pattern.partition("/**/")
+    if not globstar:
+        return [pattern]
+    return [
+        f"{before}{separator}{rest}"
+        for rest in _without_globstars(after)
+        for separator in ("/", globstar)
+    ]
 
 
 def glob_command(pattern: str, path: str) -> str:
@@ -44,17 +72,23 @@ def glob_command(pattern: str, path: str) -> str:
     - what anything walking a tree reaches for, including that snapshot - needed
     two slashes and therefore missed every file at the top level. A leading
     `**/` means "at any depth", which is exactly what the `*/` prefix below
-    already provides, so it is dropped rather than stacked.
+    already provides, so it is dropped rather than stacked. A `**/` further in is
+    tried with and without a directory, or `src/**/*.py` misses `src/app.py`.
 
     The pattern is matched as `-path '*/{pattern}'` so a basename glob like
     `*.py` matches files anywhere under the root, since `find -path` tests the
     whole pathname.
     """
     root = "." if path.strip() in ROOT_SPELLINGS else path
-    anywhere = pattern[3:] if pattern.startswith("**/") else pattern
-    quoted_path = shlex.quote(root)
-    quoted_pattern = shlex.quote(f"*/{anywhere}")
-    return f"find {quoted_path} -path {quoted_pattern} -type f 2>/dev/null"
+    paths = [
+        f"*/{variant}"
+        for expanded in expand_braces(pattern)
+        for variant in _without_globstars(expanded.removeprefix("**/"))
+    ]
+    tests = " -o ".join(f"-path {shlex.quote(each)}" for each in paths)
+    if len(paths) > 1:
+        tests = f"\\( {tests} \\)"
+    return f"find {shlex.quote(root)} {tests} -type f 2>/dev/null"
 
 
 def parse_glob(result: ExecuteResponse) -> list[FileInfo]:
@@ -98,7 +132,7 @@ def grep_command(
         options.append(f"--exclude-dir={shlex.quote('.[!./]*')}")
         options.append(f"--exclude-dir={shlex.quote('*/.[!.]*')}")
     if glob:
-        options.append(f"--include={shlex.quote(glob)}")
+        options.extend(f"--include={shlex.quote(each)}" for each in expand_braces(glob))
     return f"grep {' '.join(options)} -e {shlex.quote(pattern)} {shlex.quote(path or '.')}"
 
 
