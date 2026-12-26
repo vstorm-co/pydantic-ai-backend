@@ -91,7 +91,7 @@ from pydantic_ai_backends.types import GrepMatch
 
 if TYPE_CHECKING:
     from pydantic_ai_backends.permissions.checker import AskCallback, AskFallback
-    from pydantic_ai_backends.permissions.types import PermissionRuleset
+    from pydantic_ai_backends.permissions.types import PermissionOperation, PermissionRuleset
     from pydantic_ai_backends.types import CommandDeclaration, ShellType
 
 EditFormat = Literal["str_replace", "hashline"]
@@ -224,7 +224,12 @@ def create_console_toolset(  # noqa: C901
         default_ignore_hidden: Default for `grep`'s hidden-file handling.
         permissions: Ruleset deciding which tools exist and which need approval:
             an operation defaulting to "deny" drops its tools entirely, one
-            defaulting to "ask" marks them as requiring approval.
+            defaulting to "ask" marks them as requiring approval, unless
+            `ask_callback` is given.
+        ask_callback: Asked once per tool call when the ruleset says "ask". A yes
+            covers everything that call does, short of what a rule denies.
+        ask_fallback: What an "ask" does when nobody can answer it - `"deny"`
+            refuses the call, `"error"` reports that approval was needed.
         max_retries: Times a tool may retry within one run, with the message
             fed back to the model — pydantic-ai's own argument validation, and
             the mistakes `toolsets/_failures.py` steers on: a missing file, an
@@ -295,7 +300,23 @@ def create_console_toolset(  # noqa: C901
             workspace=ctx.workspace,
             ask_callback=ask_callback,
             ask_fallback=ask_fallback,
+            approved=_guard.is_approved(ctx),
         )
+
+    async def approved_backend_for(
+        ctx: RunContext[Any], target: str, *operations: PermissionOperation
+    ) -> FileOps:
+        """`backend_for`, once an "ask" on this call has been put to `ask_callback`.
+
+        Args:
+            ctx: The tool call's context.
+            target: The path or command the model passed.
+            operations: What the tool is about to do to it, its own operation first.
+        """
+        backend = backend_for(ctx)
+        if isinstance(backend, _guard.GuardedOps):
+            await backend.approve(target, *operations)
+        return backend
 
     def view_for(ctx: RunContext[Any]) -> _ReadView:
         """What this toolset has read in the run's workspace, for as long as it lives.
@@ -309,8 +330,13 @@ def create_console_toolset(  # noqa: C901
             view = views[ctx.workspace] = _ReadView()
         return view
 
-    write_approval = _ruleset.requires_approval(permissions, "write", require_write_approval)
-    execute_approval = _ruleset.requires_approval(permissions, "execute", require_execute_approval)
+    has_callback = ask_callback is not None
+    write_approval = _ruleset.requires_approval(
+        permissions, "write", require_write_approval, has_callback=has_callback
+    )
+    execute_approval = _ruleset.requires_approval(
+        permissions, "execute", require_execute_approval, has_callback=has_callback
+    )
 
     toolset: FunctionToolset[Any] = FunctionToolset(id=id, max_retries=max_retries)
 
@@ -397,13 +423,13 @@ def create_console_toolset(  # noqa: C901
             limit: int = 2000,
         ) -> Any:
             """Read file content with hashline tags."""
-            binary = await binary_content(ctx, backend_for(ctx), path)
+            backend = await approved_backend_for(ctx, path, "read")
+            binary = await binary_content(ctx, backend, path)
             if binary is not None:
                 return binary
 
             from pydantic_ai_backends.hashline import format_hashline_output
 
-            backend = backend_for(ctx)
             if not await backend.exists(path):
                 return _failures.steer(
                     ctx,
@@ -427,11 +453,11 @@ def create_console_toolset(  # noqa: C901
             limit: int = 2000,
         ) -> Any:
             """Read file content with line numbers."""
-            binary = await binary_content(ctx, backend_for(ctx), path)
+            backend = await approved_backend_for(ctx, path, "read")
+            binary = await binary_content(ctx, backend, path)
             if binary is not None:
                 return binary
 
-            backend = backend_for(ctx)
             result = await backend.read(path, offset, limit)
             if result.startswith("Error"):
                 return _failures.steer(ctx, result)
@@ -448,7 +474,8 @@ def create_console_toolset(  # noqa: C901
         content: str,
     ) -> str:
         """Write content to a file."""
-        result = await backend_for(ctx).write(path, content)
+        backend = await approved_backend_for(ctx, path, "write")
+        result = await backend.write(path, content)
         if result.error:
             return _failures.steer(ctx, f"Error: {result.error}")
 
@@ -476,7 +503,7 @@ def create_console_toolset(  # noqa: C901
             """Edit a file by referencing lines with their content hashes."""
             from pydantic_ai_backends.hashline import apply_hashline_edit_with_summary
 
-            backend = backend_for(ctx)
+            backend = await approved_backend_for(ctx, path, "edit", "read", "write")
 
             async with _tracking.edit_lock(view_for(ctx), path):
                 if not await backend.exists(path):
@@ -495,7 +522,7 @@ def create_console_toolset(  # noqa: C901
                 if error:
                     return _failures.steer(ctx, f"Error: {error}")
 
-                written = await backend.write(path, new_text)
+                written = await backend.rewrite(path, new_text)
                 if written.error:
                     return _failures.steer(ctx, f"Error: {written.error}")
                 await emit_written(ctx, path, new_text.encode("utf-8"))
@@ -513,7 +540,7 @@ def create_console_toolset(  # noqa: C901
             replace_all: bool = False,
         ) -> str:
             """Edit a file by performing exact string replacement."""
-            backend = backend_for(ctx)
+            backend = await approved_backend_for(ctx, path, "edit")
             view = view_for(ctx)
 
             # Locked for the same reason `hashline_edit` is: every backend's
@@ -599,7 +626,8 @@ def create_console_toolset(  # noqa: C901
             timeout: int | None = DEFAULT_EXECUTE_TIMEOUT,
         ) -> str:
             """Execute a shell command in the working directory."""
-            result = await backend_for(ctx).execute(command, timeout)
+            backend = await approved_backend_for(ctx, command, "execute")
+            result = await backend.execute(command, timeout)
 
             output = result.output
             if result.truncated:

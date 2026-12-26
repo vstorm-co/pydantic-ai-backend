@@ -39,6 +39,7 @@ from pydantic_ai_backends.permissions.types import (
     PermissionOperation,
     PermissionRuleset,
 )
+from pydantic_ai_backends.toolsets._guard import record_approval
 from pydantic_ai_backends.toolsets.console import (
     DEFAULT_MAX_DOCUMENT_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
@@ -167,10 +168,10 @@ class ConsoleCapability(AbstractCapability[Any]):
     ask_callback: AskCallback | None = None
     """Async approval callback for operations the ruleset resolves to "ask".
 
-    Without one an "ask" cannot be answered, and `ask_fallback` decides what
-    happens instead. Every shipped preset except `PERMISSIVE_RULESET` has at
-    least one operation defaulting to "ask", so a ruleset supplied without this
-    or `ask_fallback="deny"` refuses those operations by raising.
+    Without one, writes, edits and commands that default to "ask" are suspended
+    for Pydantic AI's own approval. Any other "ask" cannot be answered, and
+    `ask_fallback` decides what happens instead. Every shipped preset except
+    `PERMISSIVE_RULESET` has at least one operation defaulting to "ask".
     """
 
     ask_fallback: AskFallback = "error"
@@ -263,9 +264,13 @@ class ConsoleCapability(AbstractCapability[Any]):
     ) -> dict[str, Any]:
         """Check this call's path or command against the ruleset.
 
+        An "ask" goes to `ask_callback`, unless the call was already approved
+        through Pydantic AI. The tool is told of a yes, so it does not ask again.
+
         Raises:
             PermissionDeniedError: If the ruleset denies the operation.
         """
+        record_approval(ctx, approved=False)
         if self._checker is None:
             return args
 
@@ -280,7 +285,10 @@ class ConsoleCapability(AbstractCapability[Any]):
         else:
             return args
 
-        await self._checker.check(operation, str(target))
+        asks = self._checker.requires_approval(operation, str(target))
+        if not (asks and ctx.tool_call_approved):
+            await self._checker.check(operation, str(target))
+        record_approval(ctx, approved=asks)
         return args
 
 

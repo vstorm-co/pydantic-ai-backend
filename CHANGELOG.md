@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A write, edit or command that somebody approved now runs. With a ruleset that
+  asks, such as `DEFAULT_RULESET`, every approved call came back as `Approval
+  required but no callback`, whether the approval came from `ask_callback` or from
+  Pydantic AI. `ConsoleCapability` without a callback ended the run instead.
+  `ask_callback` is asked once per tool call, a deny rule still applies to an
+  approved call, and `create_console_toolset` now calls it too.
+- With an `ask_callback`, `write_file`, `edit_file`, `hashline_edit` and `execute`
+  are no longer also suspended for Pydantic AI's approval. A run without
+  `DeferredToolRequests` in its output types failed with `UserError` before the
+  callback was asked.
+- `hashline_edit` in a plain `create_console_toolset` follows the `"edit"` rules. It
+  only checked `"read"` and `"write"`, so it changed files that a rule on `"edit"`
+  denied. `ConsoleCapability` already checked them.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
