@@ -6,6 +6,7 @@ guessed, and a few common formats (PDF) need extracting rather than decoding.
 
 from __future__ import annotations
 
+import codecs
 import mimetypes
 import re
 from io import BytesIO
@@ -132,7 +133,37 @@ def decode_detected_text(data: bytes) -> str:
 
 
 def detect_encoding(data: bytes) -> tuple[str | None, float]:
-    """Guess the encoding of `data` from its first `CHARDET_SAMPLE_BYTES`."""
+    """The encoding of `data`, and how sure that is from 0 to 1.
+
+    Text that decodes as UTF-8 and is not plain ASCII is UTF-8: no other encoding
+    produces those byte sequences except by accident. chardet is not asked then,
+    because on a file with few such characters it can answer Latin-1 or Mac Roman.
+
+    Anything else is guessed from a sample of `CHARDET_SAMPLE_BYTES`. A sample that
+    is all ASCII says nothing about what comes after it, so in that case a second
+    one is taken around the first byte that is not.
+    """
+    if _is_utf8(data) and not data.isascii():
+        return ("utf-8-sig" if data.startswith(codecs.BOM_UTF8) else "utf-8"), 1.0
+
+    encoding, confidence = _guess_encoding(data)
+    if encoding is not None and encoding.lower() == "ascii":
+        beyond_ascii = re.search(rb"[^\x00-\x7f]", data)
+        if beyond_ascii is not None:
+            return _guess_encoding(data[beyond_ascii.start() - CHARDET_SAMPLE_BYTES // 2 :])
+    return encoding, confidence
+
+
+def _is_utf8(data: bytes) -> bool:
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _guess_encoding(data: bytes) -> tuple[str | None, float]:
+    """chardet's verdict on the first `CHARDET_SAMPLE_BYTES` of `data`."""
     chardet = load("chardet", purpose="encoding detection")
     detection = chardet.detect(data[:CHARDET_SAMPLE_BYTES])
     encoding: str | None = detection.get("encoding")
