@@ -207,6 +207,14 @@ from pydantic_ai_backends.permissions import AskCallback
 #                  operation         target reason
 ```
 
+It is asked once per tool call, and a yes covers everything that call does. A deny rule
+still applies: an approved write to a link that leads to `.env` is refused.
+
+Without a callback, writes, edits and commands that default to `"ask"` use Pydantic AI's
+[tool approval](https://ai.pydantic.dev/deferred-tools/#human-in-the-loop-tool-approval)
+instead. Add `DeferredToolRequests` to the agent's output types. The run then ends with
+the calls to approve, and an approved call runs when you resume it.
+
 ### CLI Approval
 
 For interactive CLI applications, prompt the user directly:

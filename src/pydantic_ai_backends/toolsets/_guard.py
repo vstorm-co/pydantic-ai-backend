@@ -1,9 +1,12 @@
 """Applying a permission ruleset to the console tools' workspace operations.
 
 A ruleset can resolve an operation to "ask", but a file operation in the middle
-of a tool call has nobody to ask. This module holds that reconciliation in one
-place: which operations refuse outright, which quietly hide results, and how an
-`execute` is inspected for the paths it would touch.
+of a tool call has nobody to ask. So the question comes first: a tool has its
+call approved (:meth:`GuardedOps.approve`), or arrives with the call approved
+already, and the operations it is made of only look at the answer. This module
+holds that in one place, along with which operations refuse outright, which
+quietly hide results, and how an `execute` is inspected for the paths it would
+touch.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from __future__ import annotations
 import os
 import posixpath
 import shlex
+from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,6 +22,9 @@ from pydantic_ai_backends.permissions.checker import PermissionAskError, Permiss
 from pydantic_ai_backends.types import EditResult, WriteResult
 
 if TYPE_CHECKING:
+    from typing import Any
+
+    from pydantic_ai import RunContext
     from pydantic_ai.workspaces import Workspace
 
     from pydantic_ai_backends.permissions.checker import AskCallback, AskFallback
@@ -36,6 +43,28 @@ mistake is handed back as `ModelRetry` so the model tries again, and a refusal
 must not be, since a retry prompt invites it to look for a way around the rule.
 `toolsets/_failures.py` is the reader.
 """
+
+_approved_call: ContextVar[tuple[str | None, str | None] | None] = ContextVar(
+    "approved_call", default=None
+)
+"""Run id and tool call id of the call `ConsoleCapability` just had approved.
+
+The capability asks in `before_tool_execute`, which Pydantic AI awaits in the
+task that then runs the tool, so this reaches the tool and no call beside it.
+Should it ever not reach the tool, the tool asks again.
+"""
+
+
+def record_approval(ctx: RunContext[Any], approved: bool) -> None:
+    """Note whether the capability had this tool call approved, replacing the last note."""
+    _approved_call.set((ctx.run_id, ctx.tool_call_id) if approved else None)
+
+
+def is_approved(ctx: RunContext[Any]) -> bool:
+    """Whether somebody approved this tool call, through Pydantic AI or the capability."""
+    if ctx.tool_call_approved:
+        return True
+    return ctx.tool_call_id is not None and _approved_call.get() == (ctx.run_id, ctx.tool_call_id)
 
 
 class PermissionGuard:
@@ -69,15 +98,23 @@ class PermissionGuard:
         """The underlying checker."""
         return self._checker
 
-    def denial_reason(self, operation: PermissionOperation, target: str) -> str | None:
+    def denial_reason(
+        self, operation: PermissionOperation, target: str, *, approved: bool = False
+    ) -> str | None:
         """Why `operation` on `target` is refused, or `None` when it may proceed.
+
+        Args:
+            operation: The operation type.
+            target: The path or command it addresses.
+            approved: Whether an "ask" was already answered yes. A deny holds
+                either way.
 
         Raises:
             PermissionAskError: If the rules require approval and
                 `ask_fallback="error"`.
         """
         action = self._checker.check_sync(operation, target)
-        if action == "allow":
+        if action == "allow" or (action == "ask" and approved):
             return None
 
         if action == "deny":
@@ -107,7 +144,9 @@ class PermissionGuard:
         """
         return self.is_denied("grep", path) or self.is_denied("read", path)
 
-    def execute_denial_reason(self, command: str, *, root: Path | None = None) -> str | None:
+    def execute_denial_reason(
+        self, command: str, *, root: Path | None = None, approved: bool = False
+    ) -> str | None:
         """Why `command` is refused, checking its rules and its path arguments.
 
         Beyond the command-pattern rules, path-looking tokens are resolved and
@@ -121,8 +160,9 @@ class PermissionGuard:
         Args:
             command: The command line.
             root: Directory the command runs in, when it is not the guard's own.
+            approved: Whether an "ask" on the command was already answered yes.
         """
-        reason = self.denial_reason("execute", command)
+        reason = self.denial_reason("execute", command, approved=approved)
         if reason is not None:
             return reason
 
@@ -215,8 +255,9 @@ class GuardedOps:
         workspace: The workspace `ops` reaches, whose working directory relative
             paths and command arguments resolve against. Without one they
             resolve against `/`.
-        ask_callback: Async approval callback, passed to the checker.
+        ask_callback: Async approval callback, what :meth:`approve` asks.
         ask_fallback: What an unanswerable "ask" does.
+        approved: Whether the tool call these operations serve was approved.
     """
 
     def __init__(
@@ -227,9 +268,12 @@ class GuardedOps:
         workspace: Workspace | None = None,
         ask_callback: AskCallback | None = None,
         ask_fallback: AskFallback = "error",
+        approved: bool = False,
     ) -> None:
         self._backend = ops
         self._workspace = workspace
+        self._ask_callback = ask_callback
+        self._approved = approved
         self._guard = PermissionGuard(
             ruleset, Path("/"), ask_callback=ask_callback, ask_fallback=ask_fallback
         )
@@ -246,8 +290,8 @@ class GuardedOps:
         resolved = posixpath.normpath(posixpath.join(base, path))
         return [path] if resolved == path else [path, resolved]
 
-    async def _refusal(self, operation: PermissionOperation, path: str) -> str | None:
-        """Why `operation` on `path` is refused, checking where the path really leads.
+    async def _leads_to(self, path: str) -> list[str]:
+        """Every spelling of `path` to check, including where it really leads.
 
         The workspace's `realpath` as well as the two text spellings: without it a
         symlink named anything at all reads or writes the file a rule denies.
@@ -257,8 +301,60 @@ class GuardedOps:
         spellings = self._spellings(path, await self._base())
         if self._workspace is not None:
             spellings.append(await self._workspace.realpath(spellings[-1]))
-        for spelling in spellings:
-            reason = self._guard.denial_reason(operation, spelling)
+        return spellings
+
+    async def _command_refusal(self, command: str, *, approved: bool) -> str | None:
+        """Why `command` is refused, its path arguments resolved where it would run."""
+        base = await self._base()
+        return self._guard.execute_denial_reason(
+            command, root=None if base is None else Path(base), approved=approved
+        )
+
+    async def approve(self, target: str, *operations: PermissionOperation) -> None:
+        """Ask the callback about this tool call, if the rules want it asked about.
+
+        Once, and before the tool does anything. A tool is several operations -
+        an edit reads the file, writes it, and reads it again - and a person who
+        said yes to the edit has answered for all of them.
+
+        Not when a rule denies the call, since the answer would change nothing.
+        And not without a callback: the operations then apply `ask_fallback`.
+
+        Args:
+            target: The path or command the model passed.
+            operations: What the tool is about to do, the one to name in the
+                question first.
+
+        Raises:
+            PermissionError: A rule denies the call, or the callback said no.
+        """
+        if self._approved or self._ask_callback is None:
+            return
+
+        is_command = "execute" in operations
+        targets = [target] if is_command else await self._leads_to(target)
+        checks: list[tuple[PermissionOperation, str]] = [
+            (operation, spelling) for operation in operations for spelling in targets
+        ]
+
+        denials = [self._guard.denial_reason(*check, approved=True) for check in checks]
+        if is_command:
+            denials.append(await self._command_refusal(target, approved=True))
+        for denial in denials:
+            if denial is not None:
+                raise PermissionError(denial)
+
+        asking = next((c for c in checks if self._guard.checker.requires_approval(*c)), None)
+        if asking is None:
+            return
+        if not await self._ask_callback(*asking, ""):
+            raise PermissionError(f"{PERMISSION_DENIED_PREFIX} for {asking[0]} on '{asking[1]}'")
+        self._approved = True
+
+    async def _refusal(self, operation: PermissionOperation, path: str) -> str | None:
+        """Why `operation` on `path` is refused, checking where the path really leads."""
+        for spelling in await self._leads_to(path):
+            reason = self._guard.denial_reason(operation, spelling, approved=self._approved)
             if reason is not None:
                 return reason
         return None
@@ -293,6 +389,12 @@ class GuardedOps:
         if reason is not None:
             return EditResult(error=reason)
         return await self._backend.edit(path, old_string, new_string, replace_all)
+
+    async def rewrite(self, path: str, content: str) -> WriteResult:
+        reason = await self._refusal("edit", path)
+        if reason is not None:
+            return WriteResult(error=reason)
+        return await self.write(path, content)
 
     async def exists(self, path: str) -> bool:
         return await self._backend.exists(path)
@@ -342,10 +444,7 @@ class GuardedOps:
         return [match for match in shown if not hidden[match["path"]]]
 
     async def execute(self, command: str, timeout: int | None = None) -> ExecuteResponse:
-        base = await self._base()
-        reason = self._guard.execute_denial_reason(
-            command, root=None if base is None else Path(base)
-        )
+        reason = await self._command_refusal(command, approved=self._approved)
         if reason is not None:
             raise PermissionError(reason)
         return await self._backend.execute(command, timeout)
@@ -358,6 +457,7 @@ def guarding(
     workspace: Workspace | None = None,
     ask_callback: AskCallback | None = None,
     ask_fallback: AskFallback = "error",
+    approved: bool = False,
 ) -> FileOps:
     """`ops` with `ruleset` enforced, or `ops` unchanged when there is none."""
     if ruleset is None:
@@ -368,4 +468,5 @@ def guarding(
         workspace=workspace,
         ask_callback=ask_callback,
         ask_fallback=ask_fallback,
+        approved=approved,
     )

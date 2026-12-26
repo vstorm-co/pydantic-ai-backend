@@ -95,6 +95,9 @@ Without either, an "ask" raises `PermissionAskError` — which is what you want 
 a batch job and not what you want in an interactive one. Every shipped preset
 except `PERMISSIVE_RULESET` has at least one operation defaulting to `"ask"`.
 
+Writes, edits and commands that default to `"ask"` can also be approved through Pydantic
+AI, without a callback. See [Ask Callback](permissions.md#ask-callback).
+
 ## Constructor Parameters
 
 [`ConsoleCapability`][pydantic_ai_backends.ConsoleCapability] is a dataclass with

@@ -59,6 +59,7 @@ class FileOps(Protocol):
     async def read_bytes(self, path: str) -> bytes: ...
     async def read(self, path: str, offset: int = 0, limit: int = 2000) -> str: ...
     async def write(self, path: str, content: str | bytes) -> WriteResult: ...
+    async def rewrite(self, path: str, content: str) -> WriteResult: ...
     async def edit(
         self, path: str, old_string: str, new_string: str, replace_all: bool = False
     ) -> EditResult: ...
@@ -196,6 +197,10 @@ class WorkspaceOps:
         except (OSError, WorkspaceError) as error:
             return WriteResult(error=f"Failed to write '{path}': {error}")
         return WriteResult(path=path)
+
+    async def rewrite(self, path: str, content: str) -> WriteResult:
+        """Write back a file the caller edited itself, which a ruleset treats as an edit."""
+        return await self.write(path, content)
 
     async def edit(
         self, path: str, old_string: str, new_string: str, replace_all: bool = False

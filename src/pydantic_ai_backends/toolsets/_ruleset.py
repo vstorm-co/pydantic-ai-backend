@@ -2,7 +2,7 @@
 
 The toolset is built once, before any path is known, so it can only act on an
 operation's *default* action: "deny" means the tool is not registered at all,
-"ask" means it is registered as requiring approval.
+"ask" means it is registered as requiring approval, unless a callback answers.
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ def requires_approval(
     ruleset: PermissionRuleset | None,
     operation: str,
     fallback: bool,
+    *,
+    has_callback: bool = False,
 ) -> bool:
     """Whether a tool for `operation` should be marked as needing approval.
 
@@ -24,10 +26,13 @@ def requires_approval(
         ruleset: Ruleset to read, or `None` to use `fallback`.
         operation: Operation name, matching a `PermissionRuleset` field.
         fallback: Used when there is no ruleset.
+        has_callback: Whether an `ask_callback` answers the ruleset's "ask". The
+            call is then not suspended for Pydantic AI's approval as well, which
+            would ask twice, and fail a run that never expected to be suspended.
     """
     if ruleset is None:
         return fallback
-    return _default_action(ruleset, operation) == "ask"
+    return not has_callback and _default_action(ruleset, operation) == "ask"
 
 
 def is_denied(ruleset: PermissionRuleset | None, operation: str) -> bool:
