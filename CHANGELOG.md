@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- sandboxd can relay HTTP and WebSocket traffic to a dev server on a
+  running container's loopback interface. Enable `SANDBOXD_PREVIEWS_ENABLED`
+  to allow one preview per workbench session. A new registration replaces
+  the current one. A request past a preview's 16 connections waits up to
+  10 seconds for one to free up before sandboxd refuses it with 429. The
+  sandboxd workspace exposes the limits and registration controls through
+  `SupportsPreviews`.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

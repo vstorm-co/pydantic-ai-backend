@@ -85,6 +85,9 @@ remote = [
     "httpx>=0.28.0",
 ]
 server = [
+    "exceptiongroup>=1.2",
+    "h11>=0.16",
+    "wsproto>=1.2",
     "certifi",
     "cryptography>=50.0.2",
     "anyio>=4.1.0",
@@ -117,8 +120,9 @@ dev = [
     "fastapi>=0.115.0",
     # The console tools emit its `FileReadEvent`/`FileWrittenEvent` when it is
     # installed; the tests check them against its real `ReportStaleFiles`. Dev
-    # only: it pins `pydantic-ai-slim` exactly, and it needs Python 3.11.
-    "pydantic-ai-harness>=0.76.0; python_version >= '3.11'",
+    # only: it pins `pydantic-ai-slim` exactly, and it needs Python 3.11. 1.1.0
+    # is the release that states the stale files as a `StaleFilesState`.
+    "pydantic-ai-harness>=1.1.0; python_version >= '3.11'",
 ]
 
 [project.urls]

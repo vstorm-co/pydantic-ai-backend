@@ -37,7 +37,7 @@ from pydantic_ai.workspaces import Workspace, WorkspaceError, WorkspaceRef
 from pydantic_ai_harness import ReportStaleFiles
 from pydantic_ai_harness.file_system import FileReadEvent, FileWrittenEvent
 from pydantic_ai_harness.file_system._content import bytes_hash
-from pydantic_ai_harness.report_stale_files import StaleFilesPart
+from pydantic_ai_harness.report_stale_files import StaleFilesState
 
 from pydantic_ai_backends import (
     ConsoleCapability,
@@ -73,8 +73,8 @@ class Script:
 
     `before` runs a hook ahead of the step with that index, which is how a test
     changes a file between two model requests. `history` is the finished run's
-    messages, where a notice `ReportStaleFiles` sent keeps its own type; the
-    model is shown it as a prompt.
+    messages, where `ReportStaleFiles` states the stale files; the model is shown
+    them as a prompt.
     """
 
     steps: list[Step]
@@ -414,13 +414,10 @@ class TestReportStaleFiles:
     """The point of the events: Harness's `ReportStaleFiles` tracks console tools' files."""
 
     @staticmethod
-    def _stale(script: Script) -> list[StaleFilesPart]:
-        return [
-            part
-            for message in script.history
-            for part in message.parts
-            if isinstance(part, StaleFilesPart)
-        ]
+    def _stale(script: Script) -> dict[str, list[str]] | None:
+        """The stale files the model was last told of, or `None` when there are none."""
+        state = StaleFilesState.current(script.history, "stale_files")
+        return None if state is None else state.content.value
 
     async def test_a_file_changed_after_a_read_is_reported(self):
         state, workspace = _state()
@@ -431,7 +428,7 @@ class TestReportStaleFiles:
 
         await _run(workspace, script.steps, script=script, extra=[ReportStaleFiles()])
 
-        assert [part.changed for part in self._stale(script)] == [("notes.md",)]
+        assert self._stale(script) == {"changed": ["notes.md"], "deleted": []}
 
     async def test_a_file_changed_after_a_write_is_reported(self):
         state, workspace = _state()
@@ -442,7 +439,7 @@ class TestReportStaleFiles:
 
         await _run(workspace, script.steps, script=script, extra=[ReportStaleFiles()])
 
-        assert [part.changed for part in self._stale(script)] == [("new.md",)]
+        assert self._stale(script) == {"changed": ["new.md"], "deleted": []}
 
     async def test_an_unchanged_file_is_not_reported(self):
         """A wrong hash format would make every file look changed."""
@@ -458,7 +455,7 @@ class TestReportStaleFiles:
 
         await _run(workspace, script.steps, script=script, extra=[ReportStaleFiles()])
 
-        assert self._stale(script) == []
+        assert self._stale(script) is None
 
     async def test_reproducible_on_sandboxd(self, service: Service):
         """Over real HTTP into a sandbox that runs real commands, as `SandboxdWorkspace` does."""
@@ -483,7 +480,7 @@ class TestReportStaleFiles:
 
         assert [type(event) for event in events] == [FileWrittenEvent, FileReadEvent]
         assert {(event.path, event.content_hash) for event in events} == {("notes.md", _sha(NOTES))}
-        assert [part.changed for part in self._stale(script)] == [("notes.md",)]
+        assert self._stale(script) == {"changed": ["notes.md"], "deleted": []}
 
 
 class TestWithoutEmitting:

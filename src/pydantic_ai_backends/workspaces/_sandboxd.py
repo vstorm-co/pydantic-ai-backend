@@ -29,6 +29,7 @@ from pydantic_ai.workspaces import (
 )
 
 from pydantic_ai_backends._limits import MAX_RUN_OUTPUT_BYTES
+from pydantic_ai_backends.previews import Preview, PreviewCapabilities
 from pydantic_ai_backends.remote import wire
 from pydantic_ai_backends.types import CommandOutcome
 from pydantic_ai_backends.workspaces._commands import (
@@ -400,6 +401,49 @@ class SandboxdWorkspaceBackend(
         if session is None:
             raise WorkspaceUnavailableError("Open the sandbox workspace before requesting access")
         return SandboxdSessionAccess(session.session_id, session.token)
+
+    async def _preview_request(
+        self, method: str, preview_id: str = "", port: int | None = None
+    ) -> httpx.Response:
+        access = self.session_access()
+        path = f"/sessions/{access.session_id}/previews"
+        if preview_id:
+            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", preview_id):
+                raise ValueError("Invalid preview id")
+            path += "/" + preview_id
+        async with self._http() as client:
+            response = await client.request(
+                method,
+                self._url(path),
+                headers={wire.TOKEN_HEADER: access.token},
+                json={"port": port} if port is not None else None,
+                timeout=self._request_timeout,
+                follow_redirects=False,
+            )
+        if preview_id != "capabilities" or response.status_code not in (404, 405):
+            response.raise_for_status()
+        return response
+
+    async def preview_capabilities(self) -> PreviewCapabilities:
+        """Discover preview support without opening or waking a sandbox."""
+        response = await self._preview_request("GET", "capabilities")
+        if response.status_code in (404, 405):
+            return PreviewCapabilities(supported=False, reason="No preview descriptor.")
+        return PreviewCapabilities.model_validate_json(response.content)
+
+    async def register_preview(self, port: int) -> Preview:
+        return Preview.model_validate_json((await self._preview_request("POST", port=port)).content)
+
+    async def list_previews(self) -> list[Preview]:
+        return TypeAdapter(list[Preview]).validate_json(
+            (await self._preview_request("GET")).content
+        )
+
+    async def inspect_preview(self, preview_id: str) -> Preview:
+        return Preview.model_validate_json((await self._preview_request("GET", preview_id)).content)
+
+    async def close_preview(self, preview_id: str) -> None:
+        await self._preview_request("DELETE", preview_id)
 
     async def working_dir(self) -> str:
         """The directory commands start in, as the sandbox resolves it."""
