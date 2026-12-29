@@ -851,8 +851,11 @@ SANDBOXD_PREVIEW_PORTS=3000,5173,8000
 
 The Python settings are `previews_enabled`, `preview_runtimes` and
 `preview_ports`. Use tuples for the two allowlists. Choose only images with
-Python 3.12 and a private network namespace. Start the server inside the
-session, for example with `npm run dev -- --host 127.0.0.1 --port 5173`.
+Python 3.12 and a private network namespace. Registration also checks the
+running container: a persisted container created earlier with
+`network_mode: host` or `container:…` is refused with 409. Start the server
+inside the session, for example with
+`npm run dev -- --host 127.0.0.1 --port 5173`.
 One Docker exec per registration runs a Python standard-library helper.
 It multiplexes connections to that port on container loopback. It publishes
 no ports and makes no network changes.
@@ -863,28 +866,50 @@ All paths below are relative to `/sessions/{session_id}/previews`.
 | Method and suffix | Result |
 | --- | --- |
 | `GET /capabilities` | Support, reason, allowed ports and limits for this runtime |
-| `POST` | Send `{"port":5173}` to register the session's only preview. Returns `id`, `port`, `state` and `reason` |
+| `POST` | Send `{"port":5173}` to register the session's only preview. Returns `id`, `port`, `state` and `reason`. A new registration replaces the current one in any state; see below |
 | `GET` | List registrations without probing |
 | `GET /{id}` | Probe with `HEAD /` for up to three seconds. Any final HTTP response, including 404, is ready |
 | Any HTTP method on `/{id}/http/{path}` | Stream the request and response with the original query and `Host: localhost:<port>`. Redirects pass through |
 | WebSocket on `/{id}/ws/{path}` | Relay text, binary, negotiated subprotocols such as `vite-hmr`, and close codes |
 | `DELETE /{id}` | Revoke and close open streams. Returns 204, or 404 if gone |
 
+A registration replaces the session's current one, so a client that lost a
+registration response can register again. sandboxd attaches the new helper
+first, then closes the old helper and its open streams, and returns a new
+`id`. The old `id` then answers 404. `POST` answers 409 while another
+registration for the same session is in progress, when the session is not
+running, or when the session changes during registration.
+
 A pending probe, or a refused connection before the server first answers,
-leaves the preview `starting`. A valid response makes it `ready`. A malformed
+leaves the preview `starting`. A valid response makes it `ready`. After the
+server has answered once, a probe that times out does not change the state,
+so a server that is busy, for example compiling, stays `ready`. A malformed
 response, or a refused connection after the server has answered, produces
-`error`; the next valid response makes it `ready` again.
-Hibernation or container replacement stops it. A stopped registration may
-be replaced. Session expiry, deletion and sandboxd restart discard it.
+`error`. Each inspection probes again, so the next valid response makes it
+`ready` again, for example after the server restarts on the same port.
+Hibernation or container replacement stops it. Session expiry, deletion and
+sandboxd restart discard it.
 Inspection and traffic never start, heal or renew a session.
 
-Relay refusals carry `X-Sandbox-Preview-Error`, including `expired` for
-a missing registration. The relay strips `X-Sandbox-*` in both directions.
-A failure after HTTP headers or WebSocket acceptance ends the stream.
-Each registration permits 16 concurrent connections including probes.
-The limits are 16 KiB for headers, 8 MiB per request body or WebSocket
-message, and 30 minutes per connection. HTTP response bodies stream with
-back-pressure.
+Relay refusals carry `X-Sandbox-Preview-Error`: `unauthorized` (401),
+`expired` (404 for a missing registration, or 410 for a connection that
+reached its lifetime), `stopped` (410), `limit` (413, 429 or 431),
+`unreachable` (502) and `error` for anything else. The relay strips
+`X-Sandbox-*` in both directions.
+
+A failure after HTTP response headers aborts the connection without a final
+chunk, so the client never takes a truncated body for a complete one. A
+failure after WebSocket acceptance closes it with 1011. If the client
+disconnects during the request body, the relay resets the connection to the
+server instead of ending the body. If the server answers, for example with
+413, before it has read the whole body, the relay forwards that answer.
+
+Each registration permits 16 concurrent connections including probes. A
+request past that waits up to 10 seconds for a connection to free up, then
+gets 429 `limit`. A client that disconnects while it waits leaves the queue.
+Probes do not wait. The limits are 16 KiB for headers, 8 MiB per request body
+or WebSocket message, and 30 minutes per connection. HTTP response bodies
+stream with back-pressure.
 
 An already connected `SandboxdWorkspaceBackend` implements
 `SupportsPreviews`. Call `await backend.preview_capabilities()` first.

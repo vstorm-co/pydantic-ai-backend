@@ -8,6 +8,7 @@ import anyio
 import h11
 import wsproto
 from fastapi import HTTPException, Request, WebSocket
+from starlette.requests import ClientDisconnect
 from starlette.types import Receive, Scope, Send
 from wsproto import events
 
@@ -93,22 +94,34 @@ async def relay_http(
     await stream.write(
         http.send(h11.Request(method=request.method, target=path, headers=headers)) or b""
     )
-    size = 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > LIMITS.body_bytes:
-            raise HTTPException(413, "Request body too large")
-        await stream.write(http.send(h11.Data(data=chunk)) or b"")
-    await stream.write(http.send(h11.EndOfMessage()) or b"")
-
+    # Send the body while reading the response: an app may answer, for example
+    # with 413, and close before it has read the whole body.
+    failures: list[HTTPException | ClientDisconnect] = []
     async with anyio.create_task_group() as group:
 
-        async def watch() -> None:
+        async def upload() -> None:
+            size = 0
+            try:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > LIMITS.body_bytes:
+                        raise HTTPException(413, "Request body too large")
+                    await stream.write(http.send(h11.Data(data=chunk)) or b"")
+                await stream.write(http.send(h11.EndOfMessage()) or b"")
+            except OSError:
+                # The app stopped reading. A response it sent first is still relayed.
+                return
+            except (HTTPException, ClientDisconnect) as error:
+                # Raised after the group, so the caller aborts the upstream connection
+                # rather than ending a truncated body.
+                failures.append(error)
+                group.cancel_scope.cancel()
+                return
             # Request.stream() consumed the final body event. Only disconnect remains.
             await receive()
             group.cancel_scope.cancel()
 
-        group.start_soon(watch)
+        group.start_soon(upload)
         async for event in responses(stream, http):
             if isinstance(event, h11.Response):
                 await send(
@@ -122,6 +135,8 @@ async def relay_http(
                 await send(dict(type="http.response.body", body=bytes(event.data), more_body=True))
         await send(dict(type="http.response.body", body=b""))
         group.cancel_scope.cancel()
+    if failures:
+        raise failures[0]
 
 
 async def relay_ws(

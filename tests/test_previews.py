@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import sys
 import threading
 from collections.abc import Iterator
@@ -25,7 +26,7 @@ from pydantic_ai_backends.backends.docker._browser_bridge import (
     DockerBrowserChannel,
 )
 from pydantic_ai_backends.remote._preview_relay import LIMITS, target
-from pydantic_ai_backends.remote._previews import ERROR
+from pydantic_ai_backends.remote._previews import ERROR, PreviewAborted
 from pydantic_ai_backends.remote.env import config_from_env
 from pydantic_ai_backends.remote.server import SandboxdConfig, create_app
 from pydantic_ai_backends.workspaces._sandboxd import SandboxdWorkspaceBackend
@@ -56,7 +57,11 @@ class LocalChannel:
 class Sandbox(FakeSandbox):
     def __init__(self, sid: str, runtime: Any) -> None:
         super().__init__(sid, runtime)
-        self._container = SimpleNamespace(id="original", client=SimpleNamespace(api=None))
+        self._container = SimpleNamespace(
+            id="original",
+            client=SimpleNamespace(api=None),
+            attrs={"HostConfig": {"NetworkMode": "bridge"}},
+        )
 
     def is_alive_fresh(self) -> bool:
         return self.alive
@@ -96,6 +101,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/empty":
             return
+        if self.path == "/cut":
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n")
+            return
+        if self.path == "/hold":
+            # Answer nothing until the relay closes the connection.
+            self.connection.settimeout(5)
+            self.rfile.read(1)
+            return
         if self.path == "/early":
             self.wfile.write(b"HTTP/1.1 103 Early Hints\r\n\r\n")
         if self.path == "/bad":
@@ -113,6 +126,31 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(self.rfile.read(int(self.headers.get("Content-Length", 0))))
 
     do_PROPFIND = do_GET
+
+    def do_POST(self) -> None:
+        try:
+            if self.headers.get("Transfer-Encoding") == "chunked":
+                body = b""
+                while size := int(self.rfile.readline(), 16):
+                    body += self.rfile.read(size)
+                    self.rfile.readline()
+                self.rfile.readline()
+            else:
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+        except OSError:
+            UPLOADS.append(b"reset")
+            return
+        except ValueError:
+            UPLOADS.append(b"truncated")
+            return
+        UPLOADS.append(body)
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+UPLOADS: list[bytes] = []
 
 
 @pytest.fixture
@@ -141,7 +179,6 @@ def test_controls_and_http(client: TestClient, port: int) -> None:
     item = register(client, port)
     assert client.get(item).json()["state"] == "ready"
     assert client.get(BASE).json() == [client.get(item).json()]
-    assert client.post(BASE, json={"port": port}).status_code == 409
     url = item + "/http/"
     response = client.request(
         "PROPFIND",
@@ -192,6 +229,8 @@ def test_refusals(client: TestClient) -> None:
 
 
 def test_limits(client: TestClient, port: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic_ai_backends.remote import _previews
+
     item = register(client, port)
     url = item + "/http/"
     assert client.get(url, headers={"large": "x" * 16384}).status_code == 431
@@ -200,6 +239,7 @@ def test_limits(client: TestClient, port: int, monkeypatch: pytest.MonkeyPatch) 
         response = client.post(url, content=data)
         assert response.status_code == 413 and response.headers[ERROR] == "limit"
     monkeypatch.setattr(LIMITS, "connections", 0)
+    monkeypatch.setattr(_previews, "QUEUE_SECONDS", 0.05)
     assert client.get(url).status_code == 429
     assert client.get(item).json()["state"] == "starting"
     monkeypatch.setattr(LIMITS, "connections", 1)
@@ -537,8 +577,9 @@ async def test_revoke_streams(client: TestClient, port: int) -> None:
                 if message.get("body") == b"first":
                     ready.set()
 
-            await service.previews(scope, body.get, send)
-            assert sent[-1] == {"type": "http.response.body", "body": b""}
+            with pytest.raises(PreviewAborted):
+                await service.previews(scope, body.get, send)
+            assert sent[-1] == {"type": "http.response.body", "body": b"first", "more_body": True}
 
         events = [asyncio.Event(), asyncio.Event()]
         tasks = [asyncio.create_task(stream(event)) for event in events]
@@ -546,3 +587,319 @@ async def test_revoke_streams(client: TestClient, port: int) -> None:
         assert (await http.get(item + "/http/")).status_code == 404
         assert (await http.delete(item)).status_code == 204
         await asyncio.wait_for(asyncio.gather(*tasks), 2)
+
+
+def http_scope(item: str, path: str, method: str = "GET", **headers: str) -> dict[str, Any]:
+    return {
+        "type": "http",
+        "headers": [(b"x-sandbox-token", SERVICE_TOKEN.encode())]
+        + [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()],
+        "method": method,
+        "path": item + "/http/" + path,
+        "query_string": b"",
+        "path_params": {"session_id": "test", "preview_id": item.rsplit("/", 1)[1]},
+    }
+
+
+class Exchange:
+    """One direct ASGI call: scripted receive messages, recorded sends."""
+
+    def __init__(self, *messages: dict[str, Any]) -> None:
+        self.inbound = asyncio.Queue[dict[str, Any]]()
+        for message in messages:
+            self.inbound.put_nowait(message)
+        self.sent: list[dict[str, Any]] = []
+        self.first = asyncio.Event()
+
+    async def receive(self) -> Any:
+        return await self.inbound.get()
+
+    async def send(self, message: Any) -> None:
+        self.sent.append(message)
+        self.first.set()
+
+    def status(self) -> int:
+        return self.sent[0]["status"]
+
+
+GET = {"type": "http.request", "body": b""}
+
+
+@pytest.fixture
+async def asgi(client: TestClient, port: int) -> Any:
+    app = cast(FastAPI, client.app)
+    app.state.service.config.preview_ports = (port,)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test", headers=_service_headers()
+    ) as http:
+        yield http, app.state.service
+        # Helpers started on this test's loop must exit before it closes.
+        await app.state.service.previews.shutdown()
+
+
+async def open_item(http: httpx.AsyncClient, port: int) -> str:
+    response = await http.post(BASE, json={"port": port})
+    assert response.status_code == 200, response.text
+    return BASE + "/" + response.json()["id"]
+
+
+async def test_registration_replaces(asgi: Any, port: int) -> None:
+    http, service = asgi
+    old = await open_item(http, port)
+    previous = service.previews.entries["test"]
+    streaming, holding = Exchange(GET), Exchange(GET)
+    tasks = [
+        asyncio.create_task(
+            service.previews(http_scope(old, "stream"), streaming.receive, streaming.send)
+        ),
+        asyncio.create_task(
+            service.previews(http_scope(old, "hold"), holding.receive, holding.send)
+        ),
+    ]
+    await asyncio.wait_for(streaming.first.wait(), 3)
+    while len(previous.active) < 2:
+        await asyncio.sleep(0.01)
+    service.previews.opening.add("test")
+    busy = await http.post(BASE, json={"port": port})
+    assert busy.status_code == 409 and "in progress" in busy.json()["detail"]
+    service.previews.opening.discard("test")
+
+    new = await open_item(http, port)
+    assert new != old and previous.pipe.reader.done()
+    with pytest.raises(PreviewAborted):
+        await asyncio.wait_for(tasks[0], 3)
+    await asyncio.wait_for(tasks[1], 3)
+    assert holding.status() == 410
+    assert (await http.get(old)).status_code == 404
+    assert (await http.get(old + "/http/")).headers[ERROR] == "expired"
+    assert (await http.get(new)).json()["state"] == "ready"
+    assert [p["id"] for p in (await http.get(BASE)).json()] == [new.rsplit("/", 1)[1]]
+
+
+async def test_registration_replaces_unanswered(asgi: Any, unused_tcp_port: int) -> None:
+    http, service = asgi
+    service.config.preview_ports = (unused_tcp_port,)
+    old = await open_item(http, unused_tcp_port)
+    assert (await http.get(old)).json()["state"] == "starting"
+    new = await open_item(http, unused_tcp_port)
+    assert (await http.get(new)).json()["state"] == "starting"
+    assert (await http.get(old)).status_code == 404
+
+
+async def test_connection_queue(asgi: Any, port: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic_ai_backends.remote import _previews
+
+    http, service = asgi
+    item = await open_item(http, port)
+    entry = service.previews.entries["test"]
+    monkeypatch.setattr(LIMITS, "connections", 1)
+    held = anyio.CancelScope()
+    entry.active.add(held)
+
+    # A request waits for the slot and then proceeds.
+    waiting = Exchange(GET)
+    task = asyncio.create_task(
+        service.previews(http_scope(item, ""), waiting.receive, waiting.send)
+    )
+    await asyncio.sleep(0.2)
+    assert not task.done() and not waiting.sent
+    # A probe does not queue and leaves the state alone.
+    assert (await http.get(item)).json()["state"] == "starting"
+    entry.release(held)
+    await asyncio.wait_for(task, 3)
+    assert waiting.status() == 404 and entry.active == set()
+
+    # An upload is held while it waits and reaches the app intact.
+    entry.active.add(held)
+    UPLOADS.clear()
+    upload = Exchange(
+        {"type": "http.request", "body": b"ab", "more_body": True},
+        {"type": "http.request", "body": b"cd"},
+    )
+    task = asyncio.create_task(
+        service.previews(http_scope(item, "", "POST"), upload.receive, upload.send)
+    )
+    await asyncio.sleep(0.1)
+    entry.release(held)
+    await asyncio.wait_for(task, 3)
+    assert upload.status() == 200 and upload.sent[1]["body"] == b"abcd"
+    assert UPLOADS == [b"abcd"]
+
+    # A client that leaves while it waits leaves the queue.
+    entry.active.add(held)
+    leaving = Exchange(GET, {"type": "http.disconnect"})
+    await asyncio.wait_for(service.previews(http_scope(item, ""), leaving.receive, leaving.send), 3)
+    assert not leaving.sent and entry.active == {held}
+
+    # Nothing frees in time.
+    monkeypatch.setattr(_previews, "QUEUE_SECONDS", 0.05)
+    refused = Exchange(GET)
+    await service.previews(http_scope(item, ""), refused.receive, refused.send)
+    assert refused.status() == 429
+    assert (b"x-sandbox-preview-error", b"limit") in refused.sent[0]["headers"]
+
+    # A registration that stops while a request waits ends the wait.
+    monkeypatch.setattr(_previews, "QUEUE_SECONDS", 30)
+    stopped = Exchange(GET)
+    task = asyncio.create_task(
+        service.previews(http_scope(item, ""), stopped.receive, stopped.send)
+    )
+    await asyncio.sleep(0.1)
+    service.previews.retire("test", forget=False)
+    await asyncio.wait_for(task, 3)
+    assert stopped.status() == 410
+
+
+def test_busy_server_stays_ready(
+    client: TestClient, port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic_ai_backends.remote import _previews
+
+    item = register(client, port)
+    assert client.get(item).json()["state"] == "ready"
+    monkeypatch.setattr(_previews.anyio, "move_on_after", lambda _: anyio.CancelScope(deadline=0))
+    assert client.get(item).json() == {
+        "id": item.rsplit("/", 1)[1],
+        "state": "ready",
+        "reason": None,
+        "port": port,
+    }
+
+
+def test_restarted_server(client: TestClient) -> None:
+    def serve_on(port: int) -> tuple[ThreadingHTTPServer, threading.Thread]:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        return server, thread
+
+    def halt(server: ThreadingHTTPServer, thread: threading.Thread) -> None:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+    server, thread = serve_on(0)
+    port = server.server_port
+    item = register(client, port)
+    assert client.get(item).json()["state"] == "ready"
+    halt(server, thread)
+    assert client.get(item).json()["reason"] == "The server stopped listening."
+    server, thread = serve_on(port)
+    try:
+        assert client.get(item).json()["state"] == "ready"
+    finally:
+        halt(server, thread)
+
+
+async def test_aborted_upload(asgi: Any, port: int) -> None:
+    http, service = asgi
+    item = await open_item(http, port)
+    UPLOADS.clear()
+    exchange = Exchange(
+        {"type": "http.request", "body": b"12345", "more_body": True}, {"type": "http.disconnect"}
+    )
+    scope = http_scope(item, "", "POST", content_length="10")
+    await service.previews(scope, exchange.receive, exchange.send)
+    assert not exchange.sent
+    for _ in range(300):
+        if UPLOADS:
+            break
+        await asyncio.sleep(0.01)
+    assert UPLOADS == [b"reset"]
+
+
+def test_cut_response_is_aborted(client: TestClient, port: int) -> None:
+    item = register(client, port)
+    with pytest.raises(PreviewAborted):
+        client.get(item + "/http/cut")
+
+
+async def test_early_response() -> None:
+    from pydantic_ai_backends.remote._preview_relay import relay_http
+
+    class Early:
+        def __init__(self) -> None:
+            self.closed = asyncio.Event()
+            self.writes = 0
+
+        async def write(self, data: bytes) -> None:
+            self.writes += 1
+            if self.writes > 1:
+                self.closed.set()
+                raise OSError("Preview connection failed")
+
+        async def read(self) -> bytes:
+            await self.closed.wait()
+            return b"HTTP/1.1 413 Payload Too Large\r\ncontent-length: 4\r\n\r\nnope"
+
+    exchange = Exchange({"type": "http.request", "body": b"12345678"})
+    scope = {"type": "http", "method": "POST", "headers": [(b"content-length", b"8")]}
+    await relay_http(
+        cast(Any, Early()), b"localhost:1", b"/", scope, exchange.receive, exchange.send
+    )
+    assert exchange.status() == 413
+    assert [m.get("body") for m in exchange.sent[1:]] == [b"nope", b""]
+
+
+async def test_ws_client_gone(asgi: Any) -> None:
+    from websockets.exceptions import ConnectionClosed
+
+    http, service = asgi
+    ended = threading.Event()
+
+    def greet(ws: ServerConnection) -> None:
+        ws.send("hello")
+        with contextlib.suppress(ConnectionClosed):
+            ws.recv()
+        ended.set()
+
+    with serve(greet, "127.0.0.1", 0) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        port = server.socket.getsockname()[1]
+        service.config.preview_ports = (port,)
+        item = await open_item(http, port)
+        scope = http_scope(item, "")
+        scope.update(type="websocket", path=item + "/ws/", subprotocols=[])
+        sent: list[dict[str, Any]] = []
+        inbound = asyncio.Queue[dict[str, Any]]()
+        inbound.put_nowait({"type": "websocket.connect"})
+
+        async def send(message: Any) -> None:
+            if message["type"] == "websocket.send":
+                raise OSError("browser gone")
+            sent.append(message)
+
+        await asyncio.wait_for(service.previews(scope, inbound.get, send), 3)
+        assert [m["type"] for m in sent] == ["websocket.accept"]
+        # The relay ends the app's connection once the browser has gone.
+        assert await asyncio.to_thread(ended.wait, 3)
+        server.shutdown()
+        thread.join()
+
+
+@pytest.mark.parametrize("mode", ["host", "container:other"])
+def test_shared_network_refused(client: TestClient, mode: str) -> None:
+    sandbox = cast(FastAPI, client.app).state.service.peek("test")
+    sandbox._container.attrs = {"HostConfig": {"NetworkMode": mode}}
+    response = client.post(BASE, json={"port": 5173})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Previews require a private network namespace."
+    assert client.get(BASE).json() == []
+
+
+def test_stop_wins_over_teardown(
+    client: TestClient, port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic_ai_backends.remote import _previews
+
+    item = register(client, port)
+    service = cast(FastAPI, client.app).state.service
+
+    async def stopped(*args: object) -> None:
+        service.previews.entries["test"].stop()
+        raise OSError("Preview helper stopped")
+
+    monkeypatch.setattr(_previews, "relay_http", stopped)
+    response = client.get(item + "/http/")
+    assert response.status_code == 410 and response.headers[ERROR] == "stopped"

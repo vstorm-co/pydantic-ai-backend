@@ -15,7 +15,7 @@ from pydantic_ai_backends.backends.docker._browser_bridge import BrowserChannel,
 # The only address is a literal. Each direction has one outstanding operation per
 # stream. A slow reader never queues more data or stalls another stream.
 HELPER = r"""
-import asyncio, base64, json, sys
+import asyncio, base64, json, socket, struct, sys
 
 async def main():
     source = asyncio.StreamReader(limit=131072)
@@ -47,12 +47,17 @@ async def main():
     while line := await source.readline():
         message = json.loads(line)
         ident, op, data = message["id"], message["op"], message["data"]
-        if op == "close":
+        if op in ("close", "abort"):
             for key in list(tasks):
                 if key[0] == ident:
                     tasks.pop(key).cancel()
             if ident in sockets:
-                sockets.pop(ident)[1].close()
+                writer = sockets.pop(ident)[1]
+                if op == "abort":
+                    # A reset, not a FIN: the app must not see a truncated request as whole.
+                    writer.get_extra_info("socket").setsockopt(
+                        socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                writer.close()
         else:
             key = (ident, op)
             tasks[key] = asyncio.create_task(perform(key, data))
@@ -112,12 +117,15 @@ class Pipe:
     async def connect(self) -> AsyncGenerator[Stream]:
         self.sequence += 1
         ident = self.sequence
+        # Any exit but a completed exchange resets the app's connection.
+        op = "abort"
         try:
             await self.call(ident, "open")
             yield Stream(self, ident)
+            op = "close"
         finally:
             if not self.reader.done():
-                await self.send(ident, "close")
+                await self.send(ident, op)
 
 
 class Stream:

@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import anyio
 import h11
 from exceptiongroup import ExceptionGroup
-from fastapi import FastAPI, HTTPException, Request, Response, WebSocket
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from starlette.requests import ClientDisconnect, HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.routing import Route, WebSocketRoute
@@ -34,6 +35,17 @@ BASE = "/sessions/{session_id}/previews"
 ITEM = BASE + "/{preview_id}"
 ERROR = "X-Sandbox-Preview-Error"
 FAILURES = (OSError, BrowserChannelError, h11.ProtocolError, ProtocolError, ValueError)
+# The downstream client has gone; nothing more can be sent to it.
+GONE = (ClientDisconnect, WebSocketDisconnect)
+# How long a request waits for one of the registration's connections to free up.
+QUEUE_SECONDS = 10
+
+
+class PreviewAborted(RuntimeError):
+    """Raised after a response started, so the ASGI server drops the connection.
+
+    A clean final body would present a truncated response as a complete one.
+    """
 
 
 @dataclass
@@ -44,6 +56,7 @@ class Registration:
     pipe: Pipe
     active: set[anyio.CancelScope] = field(default_factory=set)
     answered: bool = False
+    freed: asyncio.Event = field(default_factory=asyncio.Event)
 
     @property
     def host(self) -> bytes:
@@ -57,6 +70,24 @@ class Registration:
         for scope in self.active:
             scope.cancel()
         self.pipe.reader.cancel()
+        self.freed.set()
+
+    def release(self, scope: anyio.CancelScope) -> None:
+        self.active.discard(scope)
+        self.freed.set()
+        self.freed = asyncio.Event()
+
+    async def admit(self, scope: anyio.CancelScope) -> bool:
+        """Wait for a free connection and reserve it for `scope`.
+
+        Returns False when none frees within the queue time.
+        """
+        with anyio.move_on_after(QUEUE_SECONDS):
+            while len(self.active) >= LIMITS.connections and self.info.state != "stopped":
+                await self.freed.wait()
+            self.active.add(scope)
+            return True
+        return False
 
     def check(self, sandbox: object) -> None:
         container = getattr(sandbox, "_container", None)
@@ -88,10 +119,56 @@ class Registration:
             except FAILURES:
                 self.info.state, self.info.reason = "error", "The server did not answer HTTP."
             finally:
-                self.active.discard(scope)
-        if self.info.state != "stopped" and scope.cancel_called:
+                self.release(scope)
+        # A server that has answered is only busy, for example compiling on demand.
+        if self.info.state != "stopped" and scope.cancel_called and not self.answered:
             self.info.state, self.info.reason = "starting", "Waiting for an HTTP response."
         return self.info
+
+
+class Inbox:
+    """ASGI receive that replays the messages read while a request waited for a slot."""
+
+    def __init__(self, receive: Receive) -> None:
+        self.source = receive
+        self.held: deque[Message] = deque()
+
+    async def __call__(self) -> Message:
+        return self.held.popleft() if self.held else await self.source()
+
+    async def gone(self) -> bool:
+        """Read until the client disconnects (True) or a request body follows (False).
+
+        At most one body chunk is held, so an upload waits for its slot unwatched.
+        """
+        while True:
+            message = await self.source()
+            self.held.append(message)
+            if message["type"] in ("http.disconnect", "websocket.disconnect"):
+                return True
+            if message.get("more_body"):
+                return False
+
+    async def queue(self, entry: Registration, scope: anyio.CancelScope) -> bool:
+        """Reserve a connection for `scope`, waiting for one to free up.
+
+        Raises ClientDisconnect if the client leaves first.
+        """
+        admitted = left = False
+        async with anyio.create_task_group() as group:
+
+            async def watch() -> None:
+                nonlocal left
+                if await self.gone():
+                    left = True
+                    group.cancel_scope.cancel()
+
+            group.start_soon(watch)
+            admitted = await entry.admit(scope)
+            group.cancel_scope.cancel()
+        if left:
+            raise ClientDisconnect
+        return admitted
 
 
 class Previews:
@@ -172,9 +249,11 @@ class Previews:
         port = body["port"]
         if port not in caps.allowed_ports:
             raise HTTPException(403, "Port is not allowed.")
+        # A registration whose response was lost must not block the next one, so a
+        # new registration replaces the current one in any state.
+        if sid in self.opening:
+            raise HTTPException(409, "A preview registration is already in progress.")
         previous = self.current(sid)
-        if sid in self.opening or (previous and previous.info.state != "stopped"):
-            raise HTTPException(409, "This session already has a preview.")
         self.opening.add(sid)
         try:
             return await self.attach(sid, port, previous)
@@ -193,6 +272,11 @@ class Previews:
                     sandbox.is_alive_fresh, abandon_on_cancel=True
                 ):
                     raise HTTPException(409, "Session is not running.")
+                # is_alive_fresh reloaded the container. A persisted container can
+                # predate the runtime settings that sandboxd validated at startup.
+                mode = container.attrs.get("HostConfig", {}).get("NetworkMode") or ""
+                if mode == "host" or mode.startswith("container:"):
+                    raise HTTPException(409, "Previews require a private network namespace.")
                 channel = await DockerBrowserChannel.open(
                     container.client.api,
                     cid,
@@ -221,6 +305,9 @@ class Previews:
         reader.add_done_callback(lambda _: entry.stop())
         # Enter the reader's cleanup block before a DELETE can cancel it.
         await asyncio.sleep(0)
+        if previous:
+            previous.stop()
+            await asyncio.gather(previous.pipe.reader, return_exceptions=True)
         return info
 
     def routes(self, app: FastAPI) -> None:
@@ -252,6 +339,7 @@ class Previews:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         websocket = scope["type"] == "websocket"
+        inbox = Inbox(receive)
         started = False
 
         async def forward(message: Message) -> None:
@@ -260,29 +348,11 @@ class Previews:
             await send(message)
 
         status, reason = 502, "unreachable"
+        failure: BaseException | None = None
         try:
-            sid = self.authorize(HTTPConnection(scope))
-            entry = self.find(sid, scope["path_params"]["preview_id"])
-            if entry.info.state == "stopped":
-                raise HTTPException(410, "stopped")
-            if len(entry.active) >= LIMITS.connections:
-                raise HTTPException(429, "limit")
-            path = target(scope)
-            if (
-                len(path) + sum(len(k) + len(v) + 4 for k, v in scope["headers"])
-                > LIMITS.header_bytes
-            ):
-                raise HTTPException(431, "limit")
-            with anyio.move_on_after(LIMITS.lifetime_seconds) as lifetime:
-                entry.active.add(lifetime)
-                try:
-                    async with entry.pipe.connect() as stream:
-                        relay = relay_ws if websocket else relay_http
-                        await relay(stream, entry.host, path, scope, receive, forward)
-                        return
-                finally:
-                    entry.active.discard(lifetime)
-            status, reason = 410, "stopped" if entry.info.state == "stopped" else "expired"
+            if await self._relay(scope, inbox, forward):
+                return
+            status, reason = 410, "expired"
         except HTTPException as error:
             status = error.status_code
             reason = {
@@ -293,28 +363,67 @@ class Previews:
                 429: "limit",
                 431: "limit",
             }.get(status, "error")
-        except ClientDisconnect:
+        except GONE:
             return
         except ExceptionGroup as group:
             # AnyIO groups failures from the two halves of a relay.
-            _, unexpected = group.split(FAILURES)
-            if unexpected:
-                raise unexpected from group
-        except FAILURES:
-            pass
+            gone, rest = group.split(GONE)
+            if rest is not None:
+                _, unexpected = rest.split(FAILURES)
+                if unexpected:
+                    raise unexpected from group
+            if gone:
+                return
+            failure = group
+        except FAILURES as error:
+            failure = error
         if started:
-            await send(
-                {"type": "websocket.close", "code": 1011}
-                if websocket
-                else {"type": "http.response.body", "body": b""}
-            )
+            if not websocket:
+                raise PreviewAborted("The preview response ended early.") from failure
+            await send({"type": "websocket.close", "code": 1011})
             return
         response = JSONResponse({"detail": reason}, status_code=status, headers={ERROR: reason})
         if websocket:
-            ws = WebSocket(scope, receive, send)
+            ws = WebSocket(scope, inbox, send)
             if "websocket.http.response" in scope.get("extensions", {}):
                 await ws.send_denial_response(response)
             else:
                 await ws.close(1008)
         else:
-            await response(scope, receive, send)
+            await response(scope, inbox, send)
+
+    async def _relay(self, scope: Scope, inbox: Inbox, send: Send) -> bool:
+        """Relay one connection. False when its lifetime ran out first."""
+        sid = self.authorize(HTTPConnection(scope))
+        entry = self.find(sid, scope["path_params"]["preview_id"])
+        if entry.info.state == "stopped":
+            raise HTTPException(410, "stopped")
+        path = target(scope)
+        if len(path) + sum(len(k) + len(v) + 4 for k, v in scope["headers"]) > LIMITS.header_bytes:
+            raise HTTPException(431, "limit")
+        lifetime = anyio.CancelScope()
+        try:
+            if len(entry.active) < LIMITS.connections:
+                entry.active.add(lifetime)
+            elif not await inbox.queue(entry, lifetime):
+                raise HTTPException(429, "limit")
+            if entry.info.state == "stopped":
+                raise HTTPException(410, "stopped")
+            lifetime.deadline = anyio.current_time() + LIMITS.lifetime_seconds
+            with lifetime:
+                async with entry.pipe.connect() as stream:
+                    relay = relay_ws if scope["type"] == "websocket" else relay_http
+                    await relay(stream, entry.host, path, scope, inbox, send)
+                    return True
+        except (*FAILURES, ExceptionGroup) as error:
+            # stop() closes the helper too, so its teardown can surface before the
+            # cancellation does.
+            if entry.info.state != "stopped" or (
+                isinstance(error, ExceptionGroup) and error.split(FAILURES)[1]
+            ):
+                raise
+        finally:
+            entry.release(lifetime)
+        if entry.info.state == "stopped":
+            raise HTTPException(410, "stopped")
+        return False
