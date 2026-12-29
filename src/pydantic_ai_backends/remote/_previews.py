@@ -120,8 +120,9 @@ class Registration:
                 self.info.state, self.info.reason = "error", "The server did not answer HTTP."
             finally:
                 self.release(scope)
-        # A server that has answered is only busy, for example compiling on demand.
-        if self.info.state != "stopped" and scope.cancel_called and not self.answered:
+        # A "ready" server is only busy, for example compiling on demand. After an
+        # "error", one that takes connections again is back and starting up.
+        if scope.cancel_called and self.info.state in ("starting", "error"):
             self.info.state, self.info.reason = "starting", "Waiting for an HTTP response."
         return self.info
 

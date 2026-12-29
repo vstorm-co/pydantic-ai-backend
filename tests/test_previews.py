@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import socket
 import sys
 import threading
 from collections.abc import Iterator
@@ -412,14 +413,99 @@ def test_ws_refusal(client: TestClient, port: int) -> None:
         assert error.value.headers[ERROR] == "unreachable"
 
 
+def test_ws_request_headers(client: TestClient) -> None:
+    seen: list[list[tuple[str, str]]] = []
+
+    def record(ws: ServerConnection) -> None:
+        assert ws.request
+        seen.append([(k.lower(), v) for k, v in ws.request.headers.raw_items()])
+
+    with serve(record, "127.0.0.1", 0) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        port = server.socket.getsockname()[1]
+        headers = {
+            "Cookie": "sid=1; theme=dark",
+            "Origin": "https://preview.example.net",
+            "Authorization": "Bearer secret",
+            "X-Sandbox-Foo": "foo",
+            "X-Other": "other",
+        }
+        with client.websocket_connect(register(client, port) + "/ws/", headers=headers) as ws:
+            assert ws.receive()["code"] == 1000
+        server.shutdown()
+        thread.join()
+    kept = {k: v for k, v in seen[0] if not k.startswith("sec-websocket-")}
+    assert len(seen[0]) == len({k for k, _ in seen[0]})
+    assert kept == {
+        "host": f"localhost:{port}",
+        "upgrade": "websocket",
+        "connection": "Upgrade",
+        "origin": f"http://localhost:{port}",
+        "cookie": "sid=1; theme=dark",
+    }
+
+
+def test_ws_app_dies(client: TestClient) -> None:
+    def die(ws: ServerConnection) -> None:
+        ws.socket.shutdown(socket.SHUT_RDWR)
+
+    with serve(die, "127.0.0.1", 0) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        url = register(client, server.socket.getsockname()[1]) + "/ws/"
+        with client.websocket_connect(url) as ws:
+            assert ws.receive()["code"] == 1011
+        server.shutdown()
+        thread.join()
+
+
+async def test_ws_stalled_handshake(asgi: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic_ai_backends.remote import _preview_relay
+
+    http, service = asgi
+    # The kernel accepts connections for a listener that never answers them.
+    with socket.create_server(("127.0.0.1", 0)) as stalled:
+        port = stalled.getsockname()[1]
+        service.config.preview_ports = (port,)
+        item = await open_item(http, port)
+        entry = service.previews.entries["test"]
+        scope = http_scope(item, "")
+        scope.update(
+            type="websocket",
+            path=item + "/ws/",
+            subprotocols=[],
+            extensions={"websocket.http.response": {}},
+        )
+
+        leaving = Exchange({"type": "websocket.connect"})
+        task = asyncio.create_task(service.previews(scope, leaving.receive, leaving.send))
+        app_side, _ = await asyncio.to_thread(stalled.accept)
+        with app_side:
+            assert (await asyncio.to_thread(app_side.recv, 1024)).startswith(b"GET / ")
+            assert len(entry.active) == 1 and not task.done()
+            leaving.inbound.put_nowait({"type": "websocket.disconnect", "code": 1006})
+            await asyncio.wait_for(task, 3)
+        assert not leaving.sent and entry.active == set()
+
+        monkeypatch.setattr(_preview_relay, "HANDSHAKE_SECONDS", 0.05)
+        waiting = Exchange({"type": "websocket.connect"})
+        await asyncio.wait_for(service.previews(scope, waiting.receive, waiting.send), 3)
+        assert waiting.status() == 502 and entry.active == set()
+        assert (b"x-sandbox-preview-error", b"unreachable") in waiting.sent[0]["headers"]
+
+
 def test_ws_limits_and_close(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     from websockets.exceptions import ConnectionClosed
 
+    answered = threading.Semaphore(0)
     closed = threading.Event()
 
     def echo(ws: ServerConnection) -> None:
         try:
-            assert ws.ping().wait(3)
+            # A close can overtake the pong, so the client holds its close until then.
+            assert ws.ping().wait(10)
+            answered.release()
             if ws.recv() == "big":
                 ws.send("12345")
             ws.recv()
@@ -434,19 +520,68 @@ def test_ws_limits_and_close(client: TestClient, monkeypatch: pytest.MonkeyPatch
         monkeypatch.setattr(LIMITS, "body_bytes", 4)
         for msg in ("big", "ééé"):
             with client.websocket_connect(url) as ws:
+                assert answered.acquire(timeout=10)
                 ws.send_text(msg)
                 assert ws.receive()["code"] == 1009
         with client.websocket_connect(url) as ws:
+            assert answered.acquire(timeout=10)
             ws.send_text("ok")
             ws.close(4003)
-            assert closed.wait(4)
+            assert closed.wait(10)
         server.shutdown()
         thread.join()
 
 
-async def test_corrupt_helper() -> None:
-    import socket
+async def test_ws_ping_crossing_a_close() -> None:
+    """A ping that arrives while the browser's close is being written does not lose it."""
+    import wsproto
+    from wsproto import events
 
+    from pydantic_ai_backends.remote._preview_relay import relay_ws
+
+    class App:
+        def __init__(self) -> None:
+            self.protocol = wsproto.WSConnection(wsproto.ConnectionType.SERVER)
+            self.outbound = asyncio.Queue[bytes]()
+            self.idle = asyncio.Event()
+            self.closed: list[int] = []
+
+        async def read(self) -> bytes:
+            if self.outbound.empty():
+                self.idle.set()
+            return await self.outbound.get()
+
+        async def write(self, data: bytes) -> None:
+            self.protocol.receive_data(data)
+            for event in self.protocol.events():
+                if isinstance(event, events.Request):
+                    # The app's answer can arrive in pieces.
+                    accept = self.protocol.send(events.AcceptConnection())
+                    self.outbound.put_nowait(accept[:20])
+                    self.outbound.put_nowait(accept[20:])
+                elif isinstance(event, events.CloseConnection):
+                    self.idle.clear()
+                    self.outbound.put_nowait(b"\x89\x00")
+                    # The relay reads again only once it has handled the ping.
+                    await self.idle.wait()
+                    self.closed.append(event.code)
+
+    app = App()
+    exchange = Exchange({"type": "websocket.connect"})
+
+    async def send(message: Any) -> None:
+        await exchange.send(message)
+        exchange.inbound.put_nowait({"type": "websocket.disconnect", "code": 4003})
+
+    scope = {"type": "websocket", "headers": [], "subprotocols": []}
+    await asyncio.wait_for(
+        relay_ws(cast(Any, app), b"localhost:1", b"/", scope, exchange.receive, send), 3
+    )
+    assert app.closed == [4003]
+    assert [message["type"] for message in exchange.sent] == ["websocket.accept"]
+
+
+async def test_corrupt_helper() -> None:
     from pydantic_ai_backends.remote._preview_pipe import Pipe
     from tests.test_browser_bridge import ExecAPI, frame
 
@@ -764,6 +899,28 @@ def test_busy_server_stays_ready(
         "reason": None,
         "port": port,
     }
+
+
+def test_slow_restarted_server_is_starting(
+    client: TestClient, port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic_ai_backends.remote import _previews
+
+    async def refused(*args: object) -> None:
+        raise ConnectionRefusedError
+
+    item = register(client, port)
+    assert client.get(item).json()["state"] == "ready"
+    with monkeypatch.context() as patch:
+        patch.setattr(_previews, "probe", refused)
+        assert client.get(item).json()["state"] == "error"
+    with monkeypatch.context() as patch:
+        patch.setattr(_previews.anyio, "move_on_after", lambda _: anyio.CancelScope(deadline=0))
+        for _ in range(2):
+            preview = client.get(item).json()
+            assert preview["state"] == "starting"
+            assert preview["reason"] == "Waiting for an HTTP response."
+    assert client.get(item).json()["state"] == "ready"
 
 
 def test_restarted_server(client: TestClient) -> None:

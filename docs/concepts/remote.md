@@ -870,7 +870,7 @@ All paths below are relative to `/sessions/{session_id}/previews`.
 | `GET` | List registrations without probing |
 | `GET /{id}` | Probe with `HEAD /` for up to three seconds. Any final HTTP response, including 404, is ready |
 | Any HTTP method on `/{id}/http/{path}` | Stream the request and response with the original query and `Host: localhost:<port>`. Redirects pass through |
-| WebSocket on `/{id}/ws/{path}` | Relay text, binary, negotiated subprotocols such as `vite-hmr`, and close codes |
+| WebSocket on `/{id}/ws/{path}` | Relay text, binary, negotiated subprotocols such as `vite-hmr`, and close codes. The upgrade carries the client's `Cookie`, with `Host: localhost:<port>` and `Origin: http://localhost:<port>`. No other client header reaches the server |
 | `DELETE /{id}` | Revoke and close open streams. Returns 204, or 404 if gone |
 
 A registration replaces the session's current one, so a client that lost a
@@ -881,12 +881,13 @@ registration for the same session is in progress, when the session is not
 running, or when the session changes during registration.
 
 A pending probe, or a refused connection before the server first answers,
-leaves the preview `starting`. A valid response makes it `ready`. After the
-server has answered once, a probe that times out does not change the state,
-so a server that is busy, for example compiling, stays `ready`. A malformed
-response, or a refused connection after the server has answered, produces
-`error`. Each inspection probes again, so the next valid response makes it
-`ready` again, for example after the server restarts on the same port.
+leaves the preview `starting`. A valid response makes it `ready`. A
+`ready` preview stays `ready` when a probe times out, because the server is
+only busy, for example compiling. A malformed response, or a refused
+connection after the server has answered, produces `error`. Each inspection
+probes again, for example after the server restarts on the same port. The next
+valid response makes the preview `ready`. A probe that times out moves it from
+`error` to `starting`, because the server listens again but is slow to answer.
 Hibernation or container replacement stops it. Session expiry, deletion and
 sandboxd restart discard it.
 Inspection and traffic never start, heal or renew a session.
@@ -903,6 +904,10 @@ failure after WebSocket acceptance closes it with 1011. If the client
 disconnects during the request body, the relay resets the connection to the
 server instead of ending the body. If the server answers, for example with
 413, before it has read the whole body, the relay forwards that answer.
+
+A server has 10 seconds to answer a WebSocket upgrade. After that the relay
+refuses the WebSocket with 502 `unreachable`. If the client disconnects first,
+the relay stops waiting. Both free the connection.
 
 Each registration permits 16 concurrent connections including probes. A
 request past that waits up to 10 seconds for a connection to free up, then

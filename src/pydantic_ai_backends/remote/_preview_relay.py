@@ -7,15 +7,18 @@ from collections.abc import AsyncIterator, Iterable
 import anyio
 import h11
 import wsproto
-from fastapi import HTTPException, Request, WebSocket
+from fastapi import HTTPException, Request, WebSocket, WebSocketDisconnect
 from starlette.requests import ClientDisconnect
 from starlette.types import Receive, Scope, Send
 from wsproto import events
+from wsproto.connection import ConnectionState
 
 from pydantic_ai_backends.previews import PreviewLimits
 from pydantic_ai_backends.remote._preview_pipe import Stream
 
 LIMITS = PreviewLimits()
+# How long an app may take to answer a WebSocket upgrade.
+HANDSHAKE_SECONDS = 10
 Headers = list[tuple[bytes, bytes]]
 
 
@@ -139,18 +142,61 @@ async def relay_http(
         raise failures[0]
 
 
+async def answer(stream: Stream, protocol: wsproto.WSConnection) -> events.AcceptConnection:
+    """Read the app's answer to the upgrade. Frames sent right after it stay in `protocol`."""
+    received = bytearray()
+    while True:
+        chunk = await stream.read()
+        received.extend(chunk)
+        if len(received.partition(b"\r\n\r\n")[0]) > LIMITS.header_bytes:
+            raise ValueError("Oversized handshake")
+        if not chunk:
+            raise OSError("Preview socket closed")
+        protocol.receive_data(chunk)
+        item = next(protocol.events(), None)
+        if isinstance(item, events.AcceptConnection):
+            return item
+        if item is not None:
+            raise ValueError("WebSocket refused")
+
+
+async def handshake(
+    ws: WebSocket, stream: Stream, protocol: wsproto.WSConnection, request: events.Request
+) -> events.AcceptConnection:
+    """Open the app's side, until it answers, the client leaves or the time runs out."""
+    await ws.receive()  # websocket.connect
+
+    async def watch() -> None:
+        # Before it is accepted, a client can only leave.
+        await ws.receive()
+        raise WebSocketDisconnect(1006)
+
+    with anyio.fail_after(HANDSHAKE_SECONDS):
+        async with anyio.create_task_group() as group:
+            group.start_soon(watch)
+            await stream.write(protocol.send(request))
+            accepted = await answer(stream, protocol)
+            group.cancel_scope.cancel()
+    return accepted
+
+
 async def relay_ws(
     stream: Stream, host: bytes, path: bytes, scope: Scope, receive: Receive, send: Send
 ) -> None:
     ws = WebSocket(scope, receive, send)
     protocol = wsproto.WSConnection(wsproto.ConnectionType.CLIENT)
-    await stream.write(
-        protocol.send(
-            events.Request(
-                host=host.decode(), target=path.decode(), subprotocols=scope["subprotocols"]
-            )
-        )
+    # Dev servers compare Origin with Host, and Host is rewritten too. Of the client's
+    # own headers only its cookies reach the app.
+    headers = [(b"origin", b"http://" + host)]
+    headers += [(k, v) for k, v in clean(scope["headers"]) if k == b"cookie"]
+    request = events.Request(
+        host=host.decode(),
+        target=path.decode(),
+        subprotocols=scope["subprotocols"],
+        extra_headers=headers,
     )
+    accepted = await handshake(ws, stream, protocol, request)
+    await ws.accept(subprotocol=accepted.subprotocol)
 
     async with anyio.create_task_group() as group:
 
@@ -158,25 +204,14 @@ async def relay_ws(
             await outgoing(ws, stream, protocol)
             group.cancel_scope.cancel()
 
+        group.start_soon(pump)
         buffer = bytearray()
-        handshake = bytearray()
-        accepted = False
         while True:
-            chunk = await stream.read()
-            if not accepted:
-                handshake.extend(chunk)
-                if len(handshake.partition(b"\r\n\r\n")[0]) > LIMITS.header_bytes:
-                    raise ValueError("Oversized handshake")
-            if not chunk:
-                raise OSError("Preview socket closed")
-            protocol.receive_data(chunk)
             for item in protocol.events():
-                if isinstance(item, events.AcceptConnection):
-                    await ws.accept(subprotocol=item.subprotocol)
-                    accepted = True
-                    group.start_soon(pump)
-                elif isinstance(item, events.Ping):
-                    await stream.write(protocol.send(item.response()))
+                if isinstance(item, events.Ping):
+                    # Once the client's close frame is on its way, no pong may follow it.
+                    if protocol.state is ConnectionState.OPEN:
+                        await stream.write(protocol.send(item.response()))
                 elif isinstance(item, (events.BytesMessage, events.TextMessage)):
                     buffer.extend(item.data.encode() if isinstance(item.data, str) else item.data)
                     if len(buffer) > LIMITS.body_bytes:
@@ -189,13 +224,15 @@ async def relay_ws(
                         else:
                             await ws.send_bytes(bytes(buffer))
                         buffer.clear()
-                elif isinstance(item, events.CloseConnection) and accepted:
+                elif isinstance(item, events.CloseConnection):
                     code = 1011 if item.code in (1005, 1006, 1015) else item.code
                     await ws.close(code, item.reason or "")
                     group.cancel_scope.cancel()
                     return
-                elif not accepted:
-                    raise ValueError("WebSocket refused")
+            chunk = await stream.read()
+            if not chunk:
+                raise OSError("Preview socket closed")
+            protocol.receive_data(chunk)
 
 
 async def outgoing(ws: WebSocket, stream: Stream, protocol: wsproto.WSConnection) -> None:
