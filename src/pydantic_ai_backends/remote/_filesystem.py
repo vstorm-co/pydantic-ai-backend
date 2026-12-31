@@ -325,6 +325,10 @@ class FilesystemMountBroker:
                 raise FilesystemMountError(
                     "The retained session lost its export; explicit recreation is required"
                 )
+            # No container is left holding a mount of the old export. Compared with
+            # its recorded epoch the new one would be refused, and the session could
+            # never be opened again.
+            record = record.model_copy(update={"exporter_epoch": None, "exporter_ip": None})
             try:
                 network = client.networks.get(network_name)
             except NotFound:

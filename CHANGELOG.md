@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A session with a live filesystem binding reopens after its container and export
+  were removed. Its new export was compared with the recorded one, so every open
+  was refused with 412.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
