@@ -542,6 +542,27 @@ def test_cleanup_empty_or_partially_created_resources_and_sweep(broker):
     assert not mount._path("session-one").exists()
 
 
+def test_session_reopens_after_its_container_and_export_were_removed(broker):
+    mount, client, stores = broker
+    prepare(mount)
+    (mount.root.parent / "session-one").mkdir()
+    mount.sweep(set())
+    assert not any(stores.values())
+    create = client.containers.run.side_effect
+
+    def next_helper(image, **kwargs):
+        helper = create(image, **kwargs)
+        helper.attrs["Id"] = "another-export"
+        return helper
+
+    client.containers.run.side_effect = next_helper
+
+    mount.prepare("session-one", "org-one", binding(), existing=True, uid=1000)
+
+    assert mount._read("session-one").exporter_epoch[0] == "another-export"
+    mount.check("session-one")
+
+
 @pytest.mark.parametrize("resource", ["export", "volume", "network"])
 def test_cleanup_cannot_remove_an_unowned_resource(broker, resource):
     mount, _, stores = broker
