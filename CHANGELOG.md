@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `hashline_edit` changes only the lines it names in a file that is not UTF-8. It
+  replaced every accented character of a Latin-1 or Windows-1252 file with `\ufffd`,
+  anywhere in the file, and reported success.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

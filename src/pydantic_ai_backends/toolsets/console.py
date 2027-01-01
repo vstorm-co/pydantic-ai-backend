@@ -401,7 +401,7 @@ def create_console_toolset(  # noqa: C901
             if binary is not None:
                 return binary
 
-            from pydantic_ai_backends.hashline import format_hashline_output
+            from pydantic_ai_backends.hashline import BYTES_ERRORS, format_hashline_output
 
             backend = backend_for(ctx)
             if not await backend.exists(path):
@@ -414,7 +414,7 @@ def create_console_toolset(  # noqa: C901
             raw = await backend.read_bytes(path)
             _tracking.record_read(view_for(ctx), path, raw)
             await emit_read(ctx, path, raw)
-            return format_hashline_output(raw.decode("utf-8", errors="replace"), offset, limit)
+            return format_hashline_output(raw.decode("utf-8", errors=BYTES_ERRORS), offset, limit)
 
     else:
 
@@ -474,7 +474,10 @@ def create_console_toolset(  # noqa: C901
             insert_after: bool = False,
         ) -> str:
             """Edit a file by referencing lines with their content hashes."""
-            from pydantic_ai_backends.hashline import apply_hashline_edit_with_summary
+            from pydantic_ai_backends.hashline import (
+                BYTES_ERRORS,
+                apply_hashline_edit_with_summary,
+            )
 
             backend = backend_for(ctx)
 
@@ -482,9 +485,9 @@ def create_console_toolset(  # noqa: C901
                 if not await backend.exists(path):
                     return _failures.steer(ctx, f"Error: File '{path}' not found")
 
-                current = (await backend.read_bytes(path)).decode("utf-8", errors="replace")
+                raw = await backend.read_bytes(path)
                 new_text, error, summary = apply_hashline_edit_with_summary(
-                    current,
+                    raw.decode("utf-8", errors=BYTES_ERRORS),
                     start_line,
                     start_hash,
                     new_content,
@@ -495,10 +498,11 @@ def create_console_toolset(  # noqa: C901
                 if error:
                     return _failures.steer(ctx, f"Error: {error}")
 
-                written = await backend.write(path, new_text)
+                data = new_text.encode("utf-8", errors=BYTES_ERRORS)
+                written = await backend.write(path, data)
                 if written.error:
                     return _failures.steer(ctx, f"Error: {written.error}")
-                await emit_written(ctx, path, new_text.encode("utf-8"))
+                await emit_written(ctx, path, data)
                 return f"Edited {written.path}: {summary}"
 
     else:
