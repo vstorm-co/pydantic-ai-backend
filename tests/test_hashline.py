@@ -1,5 +1,10 @@
 """Tests for hashline module — content-hash-tagged line editing."""
 
+from pathlib import Path
+
+import pytest
+
+from pydantic_ai_backends import create_console_toolset
 from pydantic_ai_backends.hashline import (
     _split_lines,
     apply_hashline_edit,
@@ -7,6 +12,7 @@ from pydantic_ai_backends.hashline import (
     format_hashline_output,
     line_hash,
 )
+from tests.support import call, ctx, local
 
 
 class TestLineHash:
@@ -450,6 +456,53 @@ class TestConsoleToolsetHashlineFormat:
         toolset = create_console_toolset(edit_format="hashline", require_write_approval=True)
         assert toolset.tools["hashline_edit"].requires_approval is True
         assert toolset.tools["write_file"].requires_approval is True
+
+
+class TestFilesThatAreNotUtf8:
+    """`hashline_edit` writes the whole file back, so it must not lose what it cannot decode."""
+
+    @pytest.mark.parametrize("encoding", ["latin-1", "cp1252", "utf-8"])
+    async def test_an_edit_keeps_the_lines_it_does_not_name(self, encoding: str, tmp_path: Path):
+        original = "# Autor: José Müller\nport = 1\nname = 'café'\n"
+        (tmp_path / "settings.py").write_bytes(original.encode(encoding))
+        context = ctx(local(tmp_path))
+        toolset = create_console_toolset(edit_format="hashline")
+
+        shown = await call(toolset, "read_file", context, path="settings.py")
+        line_hash_shown = shown.splitlines()[1].split("|")[0].split(":")[1]
+        result = await call(
+            toolset,
+            "hashline_edit",
+            context,
+            path="settings.py",
+            start_line=2,
+            start_hash=line_hash_shown,
+            new_content="port = 2",
+        )
+
+        assert result == "Edited settings.py: Replaced 1 line(s) at line 2"
+        expected = original.replace("port = 1", "port = 2").encode(encoding)
+        assert (tmp_path / "settings.py").read_bytes() == expected
+
+    async def test_a_line_with_undecodable_bytes_can_be_edited(self, tmp_path: Path):
+        (tmp_path / "notes.txt").write_bytes("café\nend\n".encode("latin-1"))
+        context = ctx(local(tmp_path))
+        toolset = create_console_toolset(edit_format="hashline")
+
+        shown = await call(toolset, "read_file", context, path="notes.txt")
+        reference, text = shown.splitlines()[0].split("|")
+        assert text == "caf\ufffd"
+        await call(
+            toolset,
+            "hashline_edit",
+            context,
+            path="notes.txt",
+            start_line=1,
+            start_hash=reference.split(":")[1],
+            new_content="tea",
+        )
+
+        assert (tmp_path / "notes.txt").read_bytes() == b"tea\nend\n"
 
 
 class TestLazyImports:

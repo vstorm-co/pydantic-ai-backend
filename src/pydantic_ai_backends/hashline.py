@@ -34,6 +34,14 @@ from __future__ import annotations
 
 import hashlib
 
+BYTES_ERRORS = "surrogateescape"
+"""How file bytes are decoded for a hashline edit, and encoded to write them back.
+
+A byte that is not UTF-8 survives the round trip, so an edit changes only the
+lines it names. A file in Latin-1 or Windows-1252 has such a byte for every
+accented character.
+"""
+
 
 def line_hash(content: str) -> str:
     """Generate a 2-char hex content hash for a line.
@@ -47,7 +55,7 @@ def line_hash(content: str) -> str:
     Returns:
         2-character lowercase hex string.
     """
-    return hashlib.md5(content.encode("utf-8")).hexdigest()[:2]
+    return hashlib.md5(content.encode("utf-8", errors=BYTES_ERRORS)).hexdigest()[:2]
 
 
 def _split_lines(content: str) -> tuple[list[str], bool]:
@@ -62,6 +70,11 @@ def _split_lines(content: str) -> tuple[list[str], bool]:
     if has_trailing_newline and lines and lines[-1] == "":
         lines = lines[:-1]
     return lines, has_trailing_newline
+
+
+def _printable(line: str) -> str:
+    """`line` with each byte that is not UTF-8 shown as a replacement character."""
+    return line.encode("utf-8", errors=BYTES_ERRORS).decode("utf-8", errors="replace")
 
 
 def format_hashline_output(
@@ -96,7 +109,7 @@ def format_hashline_output(
     for i in range(offset, end):
         line_num = i + 1  # 1-indexed
         h = line_hash(lines[i])
-        result_parts.append(f"{line_num}:{h}|{lines[i]}")
+        result_parts.append(f"{line_num}:{h}|{_printable(lines[i])}")
 
     result = "\n".join(result_parts)
 
